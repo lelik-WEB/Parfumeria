@@ -2,6 +2,7 @@
 using System.Data;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using MySql.Data.MySqlClient;
 using System.Collections.Generic;
@@ -14,8 +15,9 @@ namespace WindowsFormsApp1
         private int selectedArticle = 0;
         private string selectedPhotoFile = "";
         private int currentPage = 0;
-        private const int PageSize = 15; // Количество товаров на странице
-                                         // Переменные для проверки изменений
+        private const int PageSize = 2;
+
+        // Переменные для проверки изменений
         private string oldName = "";
         private string oldDescription = "";
         private int oldCount = 0;
@@ -23,7 +25,6 @@ namespace WindowsFormsApp1
         private int oldCategoryId = 0;
         private string oldPhotoFile = "";
 
-        // Имя файла-заглушки (лежит в папке Recuserse)
         private const string PlaceholderFile = "p1013.png";
 
         public Products()
@@ -122,17 +123,10 @@ namespace WindowsFormsApp1
             return 0;
         }
 
-        // ===== ЗАГРУЗКА ТОВАРОВ =====
+        // ===== ЗАГРУЗКА ТОВАРОВ (МАКЕТ) =====
         private void LoadProducts()
         {
-            string sql = @"
-                SELECT p.article       AS 'Артикул',
-                       p.name_product  AS 'Название',
-                       p.descriptions  AS 'Описание',
-                       p.count         AS 'Кол-во',
-                       p.price         AS 'Цена',
-                       c.name          AS 'Категория',
-                       p.photo         AS 'ФотоФайл'
+            string baseSql = @"
                 FROM Products p
                 JOIN Categories c ON c.id_Category = p.Category_id
                 WHERE 1=1";
@@ -142,120 +136,185 @@ namespace WindowsFormsApp1
             string search = textBox1.Text.Trim();
             if (!string.IsNullOrEmpty(search))
             {
-                sql += " AND (p.article LIKE @s OR p.name_product LIKE @s)";
+                baseSql += " AND (p.article LIKE @s OR p.name_product LIKE @s)";
                 parameters.Add(new MySqlParameter("@s", "%" + search + "%"));
             }
 
             int categoryId = GetSelectedCategoryId();
             if (categoryId != 0)
             {
-                sql += " AND p.Category_id = @cid";
+                baseSql += " AND p.Category_id = @cid";
                 parameters.Add(new MySqlParameter("@cid", categoryId));
             }
 
+            string countSql = "SELECT COUNT(*) " + baseSql;
+            int totalRows = Convert.ToInt32(Db.Query(countSql, parameters.ToArray()).Rows[0][0]);
+
+            string orderBy = "ORDER BY p.article DESC";
             switch (comboBox2.SelectedIndex)
             {
-                case 1: sql += " ORDER BY p.name_product ASC"; break;
-                case 2: sql += " ORDER BY p.name_product DESC"; break;
-                case 3: sql += " ORDER BY p.price ASC"; break;
-                case 4: sql += " ORDER BY p.price DESC"; break;
-                default: sql += " ORDER BY p.article DESC"; break;
+                case 1: orderBy = "ORDER BY p.name_product ASC"; break;
+                case 2: orderBy = "ORDER BY p.name_product DESC"; break;
+                case 3: orderBy = "ORDER BY p.price ASC"; break;
+                case 4: orderBy = "ORDER BY p.price DESC"; break;
             }
 
-            DataTable dt;
+            string dataSql = "SELECT p.article, p.name_product, p.descriptions, p.count, p.price, c.name AS category_name, p.photo "
+                             + baseSql + " " + orderBy
+                             + $" LIMIT {PageSize} OFFSET {currentPage * PageSize}";
+
             try
             {
-                dt = Db.Query(sql, parameters.ToArray());
+                DataTable dt = Db.Query(dataSql, parameters.ToArray());
+
+                DataTable resultTable = new DataTable();
+                resultTable.Columns.Add("Article", typeof(int));
+                resultTable.Columns.Add("Фото", typeof(Image));
+                resultTable.Columns.Add("Информация", typeof(string));
+                resultTable.Columns.Add("Скидка", typeof(string));
+
+                foreach (DataRow row in dt.Rows)
+                {
+                    int article = Convert.ToInt32(row["article"]);
+                    string name = row["name_product"].ToString();
+                    string desc = row["descriptions"].ToString();
+                    int count = Convert.ToInt32(row["count"]);
+                    decimal price = Convert.ToDecimal(row["price"]);
+                    string category = row["category_name"].ToString();
+                    string photoFile = row["photo"]?.ToString() ?? "";
+
+                    Image img = LoadImage(photoFile);
+                    string info = $"{name}\nОписание: {desc}\nЦена: {price:N2} руб.\nВ наличии: {count} шт.\nКатегория: {category}";
+                    int discount = CalculateDiscount(count);
+                    string discountText = discount > 0 ? $"-{discount}%" : "Без скидки";
+
+                    resultTable.Rows.Add(article, img, info, discountText);
+                }
+
+                dataGridView1.DataSource = resultTable;
+
+                dataGridView1.Columns["Article"].Visible = false;
+                dataGridView1.Columns["Фото"].Width = 120;
+                dataGridView1.Columns["Фото"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                ((DataGridViewImageColumn)dataGridView1.Columns["Фото"]).ImageLayout = DataGridViewImageCellLayout.Zoom;
+
+                dataGridView1.Columns["Информация"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                dataGridView1.Columns["Информация"].DefaultCellStyle.Font = new Font("Arial", 10F);
+                dataGridView1.Columns["Информация"].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+
+                dataGridView1.Columns["Скидка"].Width = 120;
+                dataGridView1.Columns["Скидка"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+
+                dataGridView1.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+                dataGridView1.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+                dataGridView1.RowTemplate.Height = 120;
+
+                foreach (DataGridViewRow row in dataGridView1.Rows)
+                {
+                    row.Height = 120;
+                }
+
+                textBox7.Text = totalRows.ToString();
+
+                decimal totalSum = 0;
+                foreach (DataRow row in dt.Rows)
+                {
+                    totalSum += Convert.ToDecimal(row["price"]) * Convert.ToInt32(row["count"]);
+                }
+                label12.Text = $"Сумма всех товаров: {totalSum:N2} руб.";
+
+                selectedArticle = 0;
+                button1.Enabled = false;
+                button2.Enabled = false;
+
+                Pagination(totalRows);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Ошибка загрузки товаров: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
             }
-
-            dataGridView1.DataSource = dt;
-
-            if (dataGridView1.Columns.Contains("ФотоФайл"))
-                dataGridView1.Columns["ФотоФайл"].Visible = false;
-            if (dataGridView1.Columns.Contains("Описание"))
-                dataGridView1.Columns["Описание"].Visible = false;
-
-            textBox7.Text = dt.Rows.Count.ToString();
-
-            decimal totalSum = 0;
-            foreach (DataRow row in dt.Rows)
-            {
-                decimal price = Convert.ToDecimal(row["Цена"]);
-                int count = Convert.ToInt32(row["Кол-во"]);
-                totalSum += price * count;
-            }
-            label12.Text = $"Сумма всех товаров: {totalSum:N2} руб.";
-
-            selectedArticle = 0;
-            button1.Enabled = false;
-            button2.Enabled = false;
-
-            Pagination();
         }
 
-        private void textBox1_TextChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
-        private void comboBox1_SelectedIndexChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
-        private void comboBox2_SelectedIndexChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
-
         // ===== ПАГИНАЦИЯ =====
-        void Pagination()
+        private void Pagination(int totalRows)
         {
             for (int j = 0, count = this.Controls.Count; j < count; ++j)
             {
                 this.Controls.RemoveByKey("page" + j);
             }
 
-            int rowCount = dataGridView1.Rows.Count;
-            if (dataGridView1.AllowUserToAddRows && rowCount > 0)
-                rowCount--;
-
-            int size = rowCount / PageSize;
-            if (rowCount % PageSize != 0) size += 1;
+            int size = totalRows / PageSize;
+            if (totalRows % PageSize != 0) size += 1;
 
             if (size == 0) return;
 
-            LinkLabel[] ll = new LinkLabel[size];
-
-            int x = dataGridView1.Left;
-            int y = dataGridView1.Bottom + 10;
-            int step = 30;
-
-            for (int i = 0; i < size; ++i)
+            List<int> pagesToShow = new List<int>();
+            if (size <= 5)
             {
-                ll[i] = new LinkLabel();
-                ll[i].Text = Convert.ToString(i + 1);
-                ll[i].Name = "page" + i;
-                ll[i].AutoSize = true;
-                ll[i].Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
-                ll[i].Location = new Point(x, y);
-                ll[i].Click += new EventHandler(LinkLabel_Click);
-                this.Controls.Add(ll[i]);
-
-                x += step;
-            }
-
-            if (currentPage >= 0 && currentPage < size)
-            {
-                ll[currentPage].LinkBehavior = LinkBehavior.NeverUnderline;
-                ll[currentPage].LinkColor = Color.Coral;
+                for (int i = 1; i <= size; i++) pagesToShow.Add(i);
             }
             else
             {
-                currentPage = 0;
-                ll[0].LinkBehavior = LinkBehavior.NeverUnderline;
-                ll[0].LinkColor = Color.Coral;
+                pagesToShow.Add(1);
+                pagesToShow.Add(2);
+                pagesToShow.Add(3);
+                if (currentPage + 1 > 3 && currentPage + 1 < size)
+                    pagesToShow.Add(currentPage + 1);
+                pagesToShow.Add(size);
             }
 
-            ShowPage(currentPage, PageSize);
+            pagesToShow = pagesToShow.Distinct().OrderBy(x => x).ToList();
+
+            int posX = dataGridView1.Left;
+            int posY = dataGridView1.Bottom + 10;
+            int step = 30;
+
+            for (int i = 0; i < pagesToShow.Count; i++)
+            {
+                if (i > 0 && pagesToShow[i] - pagesToShow[i - 1] > 1)
+                {
+                    Label dots = new Label();
+                    dots.Text = "...";
+                    dots.AutoSize = true;
+                    dots.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
+                    dots.Location = new Point(posX, posY);
+                    this.Controls.Add(dots);
+                    posX += 25;
+                }
+
+                int pageNum = pagesToShow[i];
+                LinkLabel ll = new LinkLabel();
+                ll.Text = pageNum.ToString();
+                ll.Name = "page" + pageNum;
+                ll.AutoSize = true;
+                ll.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
+                ll.Location = new Point(posX, posY);
+                ll.Tag = pageNum;
+                ll.Click += new EventHandler(LinkLabel_Click);
+                this.Controls.Add(ll);
+
+                if (pageNum == currentPage + 1)
+                {
+                    ll.LinkBehavior = LinkBehavior.NeverUnderline;
+                    ll.LinkColor = Color.Coral;
+                }
+                else
+                {
+                    ll.LinkBehavior = LinkBehavior.AlwaysUnderline;
+                    ll.LinkColor = Color.Blue;
+                }
+
+                posX += step;
+            }
         }
 
         private void LinkLabel_Click(object sender, EventArgs e)
         {
+            LinkLabel l = sender as LinkLabel;
+            if (l == null || l.Tag == null) return;
+
+            int pageNum = Convert.ToInt32(l.Tag);
+
             foreach (var ctrl in this.Controls)
             {
                 if (ctrl is LinkLabel link)
@@ -265,95 +324,16 @@ namespace WindowsFormsApp1
                 }
             }
 
-            LinkLabel l = sender as LinkLabel;
-            l.LinkBehavior = LinkBehavior.NeverUnderline;
-            l.LinkColor = Color.Coral;
-
-            currentPage = Convert.ToInt32(l.Text) - 1;
-
-            dataGridView1.ClearSelection();
-            ShowPage(currentPage, PageSize);
+            currentPage = pageNum - 1;
+            LoadProducts();
         }
 
-        private void ShowPage(int pageIndex, int sizePage)
+        private int CalculateDiscount(int count)
         {
-            dataGridView1.CurrentCell = null;
-
-            int countRows = dataGridView1.Rows.Count;
-            int start = pageIndex * sizePage;
-            int stop = (countRows - start) >= sizePage ? start + sizePage : countRows;
-
-            for (int j = 0; j < countRows; ++j)
-            {
-                dataGridView1.Rows[j].Visible = (j >= start && j < stop);
-            }
-        }
-
-        // ===== ЗАГРУЗКА КАРТИНКИ (с заглушкой) =====
-        private void LoadPhotoToPictureBox(string fileName)
-        {
-            pictureBox1.Image = null;
-
-            // Если имя файла пустое — сразу показываем заглушку
-            if (string.IsNullOrWhiteSpace(fileName))
-            {
-                LoadPlaceholder();
-                return;
-            }
-
-            string path = Path.Combine(Application.StartupPath, "Recuserse", fileName);
-            if (!File.Exists(path))
-            {
-                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", fileName));
-                if (File.Exists(alt)) path = alt;
-            }
-
-            if (File.Exists(path))
-            {
-                try
-                {
-                    byte[] bytes = File.ReadAllBytes(path);
-                    using (var ms = new MemoryStream(bytes))
-                    {
-                        pictureBox1.Image = Image.FromStream(ms);
-                        pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
-                    }
-                }
-                catch
-                {
-                    LoadPlaceholder();
-                }
-            }
-            else
-            {
-                LoadPlaceholder();
-            }
-        }
-
-        // Метод загрузки заглушки (p1013.png)
-        private void LoadPlaceholder()
-        {
-            string placeholderPath = Path.Combine(Application.StartupPath, "Recuserse", PlaceholderFile);
-
-            if (!File.Exists(placeholderPath))
-            {
-                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", PlaceholderFile));
-                if (File.Exists(alt)) placeholderPath = alt;
-            }
-
-            if (File.Exists(placeholderPath))
-            {
-                try
-                {
-                    byte[] bytes = File.ReadAllBytes(placeholderPath);
-                    using (var ms = new MemoryStream(bytes))
-                    {
-                        pictureBox1.Image = Image.FromStream(ms);
-                        pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
-                    }
-                }
-                catch { }
-            }
+            if (count > 1000) return 20;
+            if (count > 500) return 15;
+            if (count > 200) return 10;
+            return 0;
         }
 
         // ===== КНОПКА "ДОБАВИТЬ ТОВАР" =====
@@ -411,15 +391,13 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // Получаем текущие значения из полей формы
             string newName = textBox3.Text.Trim();
             string newDesc = textBox4.Text.Trim();
             int newCount = Convert.ToInt32(textBox6.Text);
             decimal newPrice = Convert.ToDecimal(textBox5.Text);
             int newCatId = Convert.ToInt32(comboBox3.SelectedValue);
-            string newPhotoFile = selectedPhotoFile; // имя файла фото
+            string newPhotoFile = selectedPhotoFile;
 
-            // Определяем, были ли внесены изменения
             bool isNameChanged = newName != oldName;
             bool isDescChanged = newDesc != oldDescription;
             bool isCountChanged = newCount != oldCount;
@@ -441,12 +419,11 @@ namespace WindowsFormsApp1
 
             try
             {
-                // Формируем запрос динамически — обновляем только изменённые поля
                 List<string> setClauses = new List<string>();
                 var parameters = new List<MySqlParameter>
-        {
-            new MySqlParameter("@art", selectedArticle)
-        };
+                {
+                    new MySqlParameter("@art", selectedArticle)
+                };
 
                 if (isNameChanged) { setClauses.Add("name_product = @name"); parameters.Add(new MySqlParameter("@name", newName)); }
                 if (isDescChanged) { setClauses.Add("descriptions = @desc"); parameters.Add(new MySqlParameter("@desc", newDesc)); }
@@ -494,7 +471,7 @@ namespace WindowsFormsApp1
             }
         }
 
-        // ===== РАБОТА С ФОТО (КОПИРОВАНИЕ В ПАПКУ) =====
+        // ===== РАБОТА С ФОТО =====
         private void button8_Click(object sender, EventArgs e)
         {
             OpenFileDialog ofd = new OpenFileDialog();
@@ -504,23 +481,16 @@ namespace WindowsFormsApp1
             {
                 try
                 {
-                    // 1. Получаем имя файла
                     selectedPhotoFile = Path.GetFileName(ofd.FileName);
 
-                    // 2. Определяем папку назначения (bin\Debug\Recuserse)
                     string destFolder = Path.Combine(Application.StartupPath, "Recuserse");
-
-                    // Если папки нет — создаём её
                     if (!Directory.Exists(destFolder))
                         Directory.CreateDirectory(destFolder);
 
-                    // 3. Формируем полный путь назначения
                     string destPath = Path.Combine(destFolder, selectedPhotoFile);
 
-                    // 4. КОПИРУЕМ файл из места, где вы его выбрали, в папку Recuserse
                     File.Copy(ofd.FileName, destPath, true);
 
-                    // 5. Загружаем картинку для предпросмотра
                     byte[] bytes = File.ReadAllBytes(destPath);
                     using (var ms = new MemoryStream(bytes))
                     {
@@ -539,7 +509,6 @@ namespace WindowsFormsApp1
 
         private void button6_Click(object sender, EventArgs e)
         {
-            // При удалении фото ставим заглушку
             pictureBox1.Image = null;
             selectedPhotoFile = "";
             LoadPlaceholder();
@@ -590,8 +559,6 @@ namespace WindowsFormsApp1
             button2.Enabled = false;
 
             GenerateNewArticle();
-
-            // При очистке показываем заглушку
             LoadPlaceholder();
         }
 
@@ -638,46 +605,165 @@ namespace WindowsFormsApp1
             return true;
         }
 
+        // ===== ВЫБОР ТОВАРА В ТАБЛИЦЕ =====
         private void dataGridView1_CellClick_1(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
 
             var row = dataGridView1.Rows[e.RowIndex];
 
-            if (row.Cells["Артикул"].Value != null && row.Cells["Артикул"].Value != DBNull.Value)
+            if (row.Cells["Article"].Value != null && row.Cells["Article"].Value != DBNull.Value)
             {
-                selectedArticle = Convert.ToInt32(row.Cells["Артикул"].Value);
+                selectedArticle = Convert.ToInt32(row.Cells["Article"].Value);
 
-                textBox2.Text = selectedArticle.ToString();
-                textBox3.Text = row.Cells["Название"].Value?.ToString();
-                textBox4.Text = row.Cells["Описание"].Value?.ToString();
-                textBox5.Text = row.Cells["Цена"].Value?.ToString();
-                textBox6.Text = row.Cells["Кол-во"].Value?.ToString();
+                var dt = Db.Query("SELECT name_product, descriptions, count, price, photo, Category_id FROM Products WHERE article = @a",
+                    new MySqlParameter("@a", selectedArticle));
 
-                string catName = row.Cells["Категория"].Value?.ToString();
-                comboBox3.Text = catName;
+                if (dt.Rows.Count > 0)
+                {
+                    DataRow prod = dt.Rows[0];
 
-                selectedPhotoFile = row.Cells["ФотоФайл"].Value?.ToString() ?? "";
-                LoadPhotoToPictureBox(selectedPhotoFile);
+                    textBox2.Text = selectedArticle.ToString();
+                    textBox3.Text = prod["name_product"].ToString();
+                    textBox4.Text = prod["descriptions"].ToString();
+                    textBox5.Text = prod["price"].ToString();
+                    textBox6.Text = prod["count"].ToString();
 
-                button1.Enabled = true;
-                button2.Enabled = true;
+                    int catId = Convert.ToInt32(prod["Category_id"]);
+                    comboBox3.SelectedValue = catId;
 
-                // Сохраняем старые значения для сравнения изменений
-                oldName = row.Cells["Название"].Value?.ToString() ?? "";
-                oldDescription = row.Cells["Описание"].Value?.ToString() ?? "";
-                oldCount = Convert.ToInt32(row.Cells["Кол-во"].Value);
-                oldPrice = Convert.ToDecimal(row.Cells["Цена"].Value);
+                    selectedPhotoFile = prod["photo"]?.ToString() ?? "";
+                    LoadPhotoToPictureBox(selectedPhotoFile);
 
-                // Получаем ID категории по её названию из таблицы Categories
-                var dtCat = Db.Query("SELECT id_Category FROM Categories WHERE name = @name",
-                    new MySqlParameter("@name", catName));
-                oldCategoryId = dtCat.Rows.Count > 0 ? Convert.ToInt32(dtCat.Rows[0][0]) : 0;
+                    oldName = prod["name_product"].ToString();
+                    oldDescription = prod["descriptions"].ToString();
+                    oldCount = Convert.ToInt32(prod["count"]);
+                    oldPrice = Convert.ToDecimal(prod["price"]);
+                    oldCategoryId = catId;
+                    oldPhotoFile = selectedPhotoFile;
 
-                oldPhotoFile = selectedPhotoFile; // имя файла фото
+                    button1.Enabled = true;
+                    button2.Enabled = true;
+                }
             }
         }
 
+        // ===== ЗАГРУЗКА КАРТИНКИ =====
+        private void LoadPhotoToPictureBox(string fileName)
+        {
+            pictureBox1.Image = null;
+
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                LoadPlaceholder();
+                return;
+            }
+
+            string path = Path.Combine(Application.StartupPath, "Recuserse", fileName);
+            if (!File.Exists(path))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", fileName));
+                if (File.Exists(alt)) path = alt;
+            }
+
+            if (File.Exists(path))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        pictureBox1.Image = Image.FromStream(ms);
+                        pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
+                    }
+                }
+                catch
+                {
+                    LoadPlaceholder();
+                }
+            }
+            else
+            {
+                LoadPlaceholder();
+            }
+        }
+
+        private void LoadPlaceholder()
+        {
+            string placeholderPath = Path.Combine(Application.StartupPath, "Recuserse", PlaceholderFile);
+            if (!File.Exists(placeholderPath))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", PlaceholderFile));
+                if (File.Exists(alt)) placeholderPath = alt;
+            }
+
+            if (File.Exists(placeholderPath))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(placeholderPath);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        pictureBox1.Image = Image.FromStream(ms);
+                        pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        private Image LoadImage(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+                return LoadPlaceholderImage();
+
+            string path = Path.Combine(Application.StartupPath, "Recuserse", fileName);
+            if (!File.Exists(path))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", fileName));
+                if (File.Exists(alt)) path = alt;
+            }
+
+            if (File.Exists(path))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                catch { return LoadPlaceholderImage(); }
+            }
+            return LoadPlaceholderImage();
+        }
+
+        private Image LoadPlaceholderImage()
+        {
+            string placeholderPath = Path.Combine(Application.StartupPath, "Recuserse", PlaceholderFile);
+            if (!File.Exists(placeholderPath))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", PlaceholderFile));
+                if (File.Exists(alt)) placeholderPath = alt;
+            }
+
+            if (File.Exists(placeholderPath))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(placeholderPath);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        // ===== ОБРАБОТЧИКИ ВВОДА =====
         private void OnlyDigits_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (!char.IsControl(e.KeyChar) && !char.IsDigit(e.KeyChar) && e.KeyChar != '.' && e.KeyChar != ',')
@@ -702,7 +788,6 @@ namespace WindowsFormsApp1
 
         private void textBox4_TextChanged(object sender, EventArgs e)
         {
-            // Оставляем только русские буквы и пробелы
             string text = textBox4.Text;
             string filtered = Regex.Replace(text, @"[^А-Яа-яЁё\s]", "");
             if (filtered != text)
@@ -715,81 +800,71 @@ namespace WindowsFormsApp1
 
         private void textBox1_KeyPress(object sender, KeyPressEventArgs e)
         {
-            // Разрешаем управляющие клавиши (Backspace, Delete, стрелки)
             if (char.IsControl(e.KeyChar))
                 return;
 
             string ch = e.KeyChar.ToString();
-
-            // Разрешаем только русские буквы и пробел
             if (!Regex.IsMatch(ch, @"[А-Яа-яЁё ]"))
             {
-                e.Handled = true; // блокируем любой другой символ
+                e.Handled = true;
             }
         }
 
         private void textBox6_KeyPress(object sender, KeyPressEventArgs e)
         {
-            // Разрешаем Backspace, Delete, стрелки и другие системные клавиши
             if (char.IsControl(e.KeyChar))
                 return;
 
-            // Разрешаем только цифры 0-9
             if (!char.IsDigit(e.KeyChar))
             {
-                e.Handled = true; // блокируем ввод любого другого символа
+                e.Handled = true;
             }
         }
 
         private void textBox3_KeyPress(object sender, KeyPressEventArgs e)
         {
-            // Разрешаем управляющие клавиши (Backspace, Delete, стрелки и т.д.)
             if (char.IsControl(e.KeyChar))
                 return;
 
             string ch = e.KeyChar.ToString();
-
-            // Разрешаем: русские буквы, английские буквы и пробел
             if (!Regex.IsMatch(ch, @"[А-Яа-яЁёA-Za-z ]"))
             {
-                e.Handled = true; // запрещаем ввод любого другого символа
+                e.Handled = true;
             }
         }
 
         private void textBox4_KeyPress(object sender, KeyPressEventArgs e)
         {
-            // Разрешаем управляющие клавиши (Backspace, Delete, стрелки и т.д.)
             if (char.IsControl(e.KeyChar))
                 return;
 
             string ch = e.KeyChar.ToString();
-
-            // Разрешаем: русские буквы, английские буквы и пробел
             if (!Regex.IsMatch(ch, @"[А-Яа-яЁёA-Za-z ]"))
             {
-                e.Handled = true; // запрещаем ввод любого другого символа
+                e.Handled = true;
             }
         }
 
         private void textBox5_KeyPress(object sender, KeyPressEventArgs e)
         {
-            // Разрешаем управляющие клавиши (Backspace, Delete, стрелки)
             if (char.IsControl(e.KeyChar))
                 return;
 
-            // Разрешаем только цифры и одну точку-разделитель
             if (!char.IsDigit(e.KeyChar) && e.KeyChar != '.')
             {
-                e.Handled = true; // блокируем всё остальное
+                e.Handled = true;
                 return;
             }
 
-            // Запрещаем вводить вторую точку в поле
             TextBox tb = sender as TextBox;
             if (e.KeyChar == '.' && tb.Text.Contains("."))
             {
                 e.Handled = true;
             }
         }
+
+        private void textBox1_TextChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
+        private void comboBox1_SelectedIndexChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
+        private void comboBox2_SelectedIndexChanged(object sender, EventArgs e) { currentPage = 0; LoadProducts(); }
     }
 }

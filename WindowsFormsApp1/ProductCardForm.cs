@@ -52,7 +52,7 @@ namespace WindowsFormsApp1
                 labelDiscount.ForeColor = discount > 0 ? Color.Red : Color.Gray;
 
                 // Загружаем картинку
-                pictureBox1.Image = LoadImage(photoFile);
+                pictureBox.Image = LoadImage(photoFile);
             }
             catch (Exception ex)
             {

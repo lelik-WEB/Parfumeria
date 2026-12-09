@@ -30,6 +30,7 @@ namespace WindowsFormsApp1
             pictureBox1.Visible = false;
             textBox2.Visible = false;
             label4.Visible = false;
+            pictureBox3.Visible = false;
 
             pictureBox1.BorderStyle = BorderStyle.FixedSingle;
             pictureBox1.BackColor = Color.WhiteSmoke;
@@ -62,48 +63,79 @@ namespace WindowsFormsApp1
             }
         }
 
+        // Генерация капчи с 5 стилями
         private void GenerateCaptcha()
         {
             var rnd = new Random();
-            captchaText = rnd.Next(1000, 9999).ToString();
+
+            // Генерируем 4 случайных символа (цифры и латинские буквы)
+            string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+            char[] captchaArray = new char[4];
+            for (int i = 0; i < 4; i++)
+            {
+                captchaArray[i] = chars[rnd.Next(chars.Length)];
+            }
+            captchaText = new string(captchaArray);
+
             int w = pictureBox1.Width > 0 ? pictureBox1.Width : 192;
             int h = pictureBox1.Height > 0 ? pictureBox1.Height : 78;
-
             var bmp = new Bitmap(w, h);
 
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.WhiteSmoke);
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-
-                // Шум — линии
+                // Выбираем случайный вариант капчи (0-4)
+                int style = rnd.Next(0, 5);
+                //  графический шум для всех вариантов
                 for (int i = 0; i < 15; i++)
                 {
-                    var pen = new Pen(Color.FromArgb(
-                        rnd.Next(120, 200),
-                        rnd.Next(120, 200),
-                        rnd.Next(120, 200)), 1);
-                    g.DrawLine(pen,
-                        rnd.Next(w), rnd.Next(h),
-                        rnd.Next(w), rnd.Next(h));
+                    var pen = new Pen(Color.FromArgb(rnd.Next(120, 200), rnd.Next(120, 200), rnd.Next(120, 200)), 1);
+                    g.DrawLine(pen, rnd.Next(w), rnd.Next(h), rnd.Next(w), rnd.Next(h));
                 }
-
-                // Сам текст — каждая цифра повёрнута и смещена
+                // Рисуем символы в зависимости от стиля
                 var font = new Font("Arial", 20, FontStyle.Bold | FontStyle.Italic);
                 for (int i = 0; i < captchaText.Length; i++)
                 {
-                    var brush = new SolidBrush(Color.FromArgb(
-                        rnd.Next(0, 100), rnd.Next(0, 100), rnd.Next(0, 120)));
-
+                    var brush = new SolidBrush(Color.FromArgb(rnd.Next(0, 100), rnd.Next(0, 100), rnd.Next(0, 120)));
                     float x = 15 + i * (w / 5);
                     float y = h / 2f;
-
                     var state = g.Save();
                     g.TranslateTransform(x, y);
-                    g.RotateTransform(rnd.Next(-20, 20));
-                    g.DrawString(captchaText[i].ToString(), font, brush,
-                        -10, -font.Height / 2f);
+                    // Стили (5 вариантов)
+                    switch (style)
+                    {
+                        case 0: // поворот
+                            g.RotateTransform(rnd.Next(-30, 30));
+                            break;
+                        case 1: // Наложение с разным размером
+                            font = new Font("Arial", rnd.Next(18, 28), FontStyle.Bold);
+                            g.RotateTransform(rnd.Next(-15, 15));
+                            break;
+                        case 2: // Перечеркивание
+                            g.RotateTransform(rnd.Next(-40, 40));
+                            // Линия перечеркивания
+                            g.DrawLine(new Pen(Color.Red, 2), -10, rnd.Next(-10, 10), 20, rnd.Next(-10, 10));
+                            break;
+                        case 3: // Смещение по вертикали
+                            g.TranslateTransform(0, rnd.Next(-15, 15));
+                            g.RotateTransform(rnd.Next(-10, 10));
+                            break;
+                        case 4: //  разброс и поворот
+                            g.RotateTransform(rnd.Next(-50, 50));
+                            g.TranslateTransform(rnd.Next(-5, 5), rnd.Next(-5, 5));
+                            break;
+                    }
+
+                    g.DrawString(captchaText[i].ToString(), font, brush, -10, -font.Height / 2f);
                     g.Restore(state);
+                }
+
+                // Дополнительный шум (точки) для сложности
+                for (int i = 0; i < 50; i++)
+                {
+                    g.FillEllipse(new SolidBrush(Color.FromArgb(rnd.Next(0, 255), rnd.Next(0, 255), rnd.Next(0, 255))),
+                        rnd.Next(w), rnd.Next(h), 2, 2);
                 }
             }
 
@@ -146,31 +178,29 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // Проверка капчи (только после 1-й неудачной попытки) 
             if (failedAttempts >= 1)
             {
                 if (string.IsNullOrWhiteSpace(captcha))
                 {
-                    MessageBox.Show("Введите код с картинки!", "Ошибка",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Введите код с картинки!", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     textBox2.Focus();
                     return;
                 }
 
-                if (captcha != captchaText)
+                // Сравниваем введенный текст с captchaText (без учета регистра)
+                if (captcha.ToUpper() != captchaText.ToUpper())
                 {
                     MessageBox.Show("Неверный код с картинки!\nПодождите 10 секунд.",
                         "Ошибка CAPTCHA", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
-                    button1.Enabled = false;
-                    blockUntil = DateTime.Now.AddSeconds(10);
+                    button1.Enabled = false; // Блокируем кнопку
+                    blockUntil = DateTime.Now.AddSeconds(10); // Блокировка на 10 секунд
 
                     textBox2.Clear();
-                    GenerateCaptcha();
-
+                    GenerateCaptcha(); // Генерируем новую капчу
+                    // Ждем 10 секунд асинхронно,
                     await Task.Delay(10000);
-
-                    button1.Enabled = true;
+                    button1.Enabled = true; // Разблокируем
                     return;
                 }
             }
@@ -214,6 +244,7 @@ namespace WindowsFormsApp1
                     pictureBox1.Visible = true;
                     textBox2.Visible = true;
                     label4.Visible = true;
+                    pictureBox3.Visible = true;
 
                     textBox2.Clear();
                     GenerateCaptcha();
@@ -297,6 +328,11 @@ namespace WindowsFormsApp1
             Session.RoleId = 0;
             GenerateCaptcha();
             comboBox1.Focus();
+        }
+        //смена капчи(заново генерация)
+        private void pictureBox3_Click(object sender, EventArgs e)
+        {
+            GenerateCaptcha();
         }
     }
 }

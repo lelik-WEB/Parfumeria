@@ -1,4 +1,5 @@
 ﻿using MySql.Data.MySqlClient;
+using System.Configuration;
 using System.Data;
 
 namespace WindowsFormsApp1
@@ -8,13 +9,18 @@ namespace WindowsFormsApp1
     /// </summary>
     public static class Db
     {
-        private const string ConnectionString = "server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
-        //"server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
+        //private const string ConnectionString = "server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
+        ////"server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
+        private static string ConnectionString =>
+            $"server={ConfigurationManager.AppSettings["host"]};" +
+            $"port=3306;" +
+            $"user={ConfigurationManager.AppSettings["uid"]};" +
+            $"password={ConfigurationManager.AppSettings["pwd"]};" +
+            $"database={ConfigurationManager.AppSettings["database"]};" +
+            $"charset=utf8;";
 
         public static MySqlConnection GetConnection()
-        {
-            return new MySqlConnection(ConnectionString);
-        }
+            => new MySqlConnection(ConnectionString);
 
         //  SELECT → DataTable 
         public static DataTable Query(string sql, params MySqlParameter[] prms)

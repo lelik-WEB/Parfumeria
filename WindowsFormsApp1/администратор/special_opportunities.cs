@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Configuration;
 using System.Drawing;
 using System.Linq;
 using System.Text;
@@ -425,8 +426,15 @@ namespace WindowsFormsApp1
                 {
                     // Читаем весь текст файла
                     string sqlText = File.ReadAllText(ofd.FileName, Encoding.UTF8);
-                    string connectionString = "server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
-
+                    //string connectionString = "server=127.0.0.1;port=3306;user=root;password=root;database=db23;charset=utf8;";
+                    // Строка подключения — из App.config (те же ключи, что в SettingsForm)
+                    string connectionString =
+                        $"server={ConfigurationManager.AppSettings["host"]};" +
+                        $"port=3306;" +
+                        $"user={ConfigurationManager.AppSettings["uid"]};" +
+                        $"password={ConfigurationManager.AppSettings["pwd"]};" +
+                        $"database={ConfigurationManager.AppSettings["database"]};" +
+                        $"charset=utf8;";
                     using (var conn = new MySqlConnection(connectionString))
                     {
                         conn.Open();

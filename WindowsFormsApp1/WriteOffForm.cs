@@ -236,5 +236,10 @@ namespace WindowsFormsApp1
         {
             this.Close();
         }
+
+        private void WriteOffForm_Load(object sender, EventArgs e)
+        {
+            //рр
+        }
     }
 }

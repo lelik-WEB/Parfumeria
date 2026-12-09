@@ -183,6 +183,9 @@
     <EmbeddedResource Include="SettingsForm.resx">
       <DependentUpon>SettingsForm.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="WriteOffForm.resx">
+      <DependentUpon>WriteOffForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="администратор\administrator_menu.resx">
       <DependentUpon>administrator_menu.cs</DependentUpon>
     </EmbeddedResource>

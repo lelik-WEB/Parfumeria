@@ -70,5 +70,63 @@ namespace WindowsFormsApp1
             return 0;
         }
 
-        
+        // Загрузка картинки или заглушки
+        private Image LoadImage(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+                return LoadPlaceholder();
+
+            string path = Path.Combine(Application.StartupPath, "Recuserse", fileName);
+            if (!File.Exists(path))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", fileName));
+                if (File.Exists(alt)) path = alt;
+            }
+
+            if (File.Exists(path))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                catch
+                {
+                    return LoadPlaceholder();
+                }
+            }
+            else
+            {
+                return LoadPlaceholder();
+            }
+        }
+
+        // Заглушка
+        private Image LoadPlaceholder()
+        {
+            string placeholderPath = Path.Combine(Application.StartupPath, "Recuserse", "p1013.png");
+            if (!File.Exists(placeholderPath))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", "p1013.png"));
+                if (File.Exists(alt)) placeholderPath = alt;
+            }
+
+            if (File.Exists(placeholderPath))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(placeholderPath);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+    }
 }

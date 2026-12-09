@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Configuration;
 using System.Windows.Forms;
+using MySql.Data.MySqlClient;
 
 namespace WindowsFormsApp1
 {
@@ -11,14 +13,38 @@ namespace WindowsFormsApp1
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            // ВЫЗОВ ИНИЦИАЛИЗАЦИИ БАЗЫ ДАННЫХ
-            if (!DatabaseInitializer.EnsureDatabaseExists())
+            // === ПРОВЕРКА ПОДКЛЮЧЕНИЯ ===
+            string connectionString = $"host={ConfigurationManager.AppSettings["host"]};" +
+                                      $"uid={ConfigurationManager.AppSettings["uid"]};" +
+                                      $"pwd={ConfigurationManager.AppSettings["pwd"]};" +
+                                      $"database={ConfigurationManager.AppSettings["database"]};";
+
+            bool isConnected = false;
+
+            try
             {
-                // Если базу создать не удалось — выходим
-                return;
+                using (var conn = new MySqlConnection(connectionString))
+                {
+                    conn.Open();
+                    isConnected = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка подключения к БД!\n\n{ex.Message}\n\nПерейдите в настройки.",
+                    "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
-            Application.Run(new Form1());
+            if (isConnected)
+            {
+                // Если подключение успешно — запускаем форму авторизации
+                Application.Run(new Form1());
+            }
+            else
+            {
+                // Если нет — открываем форму настроек
+                Application.Run(new SettingsForm());
+            }
         }
     }
 }

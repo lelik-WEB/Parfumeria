@@ -1,14 +1,20 @@
 ﻿using MySql.Data.MySqlClient;
 using System;
+using System.Configuration;
 using System.Windows.Forms;
 
 namespace WindowsFormsApp1
 {
     public static class DatabaseInitializer
     {
-        // Строка подключения БЕЗ указания базы данных (чтобы можно было её создать)
-        private const string MasterConnectionString =
-            "server=127.0.0.1;port=3306;user=root;password=root;";
+        private static string MasterConnectionString =>
+    $"server={ConfigurationManager.AppSettings["host"]};" +
+    $"port=3306;" +
+    $"user={ConfigurationManager.AppSettings["uid"]};" +
+    $"password={ConfigurationManager.AppSettings["pwd"]};";
+        //// Строка подключения БЕЗ указания базы данных (чтобы можно было её создать)
+        //private const string MasterConnectionString =
+        //    "server=127.0.0.1;port=3306;user=root;password=root;";
 
         public static bool EnsureDatabaseExists()
         {

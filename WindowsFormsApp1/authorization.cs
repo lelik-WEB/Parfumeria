@@ -30,6 +30,7 @@ namespace WindowsFormsApp1
             pictureBox1.Visible = false;
             textBox2.Visible = false;
             label4.Visible = false;
+            pictureBox3.Visible = false;
 
             pictureBox1.BorderStyle = BorderStyle.FixedSingle;
             pictureBox1.BackColor = Color.WhiteSmoke;
@@ -177,31 +178,29 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // Проверка капчи (только после 1-й неудачной попытки) 
             if (failedAttempts >= 1)
             {
                 if (string.IsNullOrWhiteSpace(captcha))
                 {
-                    MessageBox.Show("Введите код с картинки!", "Ошибка",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Введите код с картинки!", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     textBox2.Focus();
                     return;
                 }
 
-                if (captcha != captchaText)
+                // Сравниваем введенный текст с captchaText (без учета регистра)
+                if (captcha.ToUpper() != captchaText.ToUpper())
                 {
                     MessageBox.Show("Неверный код с картинки!\nПодождите 10 секунд.",
                         "Ошибка CAPTCHA", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
-                    button1.Enabled = false;
-                    blockUntil = DateTime.Now.AddSeconds(10);
+                    button1.Enabled = false; // Блокируем кнопку
+                    blockUntil = DateTime.Now.AddSeconds(10); // Блокировка на 10 секунд
 
                     textBox2.Clear();
-                    GenerateCaptcha();
-
+                    GenerateCaptcha(); // Генерируем новую капчу
+                    // Ждем 10 секунд асинхронно,
                     await Task.Delay(10000);
-
-                    button1.Enabled = true;
+                    button1.Enabled = true; // Разблокируем
                     return;
                 }
             }
@@ -245,6 +244,7 @@ namespace WindowsFormsApp1
                     pictureBox1.Visible = true;
                     textBox2.Visible = true;
                     label4.Visible = true;
+                    pictureBox3.Visible = true;
 
                     textBox2.Clear();
                     GenerateCaptcha();

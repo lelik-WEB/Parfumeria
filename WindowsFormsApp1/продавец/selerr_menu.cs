@@ -1,14 +1,14 @@
 ﻿using System;
+using System.Configuration; 
 using System.Windows.Forms;
 
 namespace WindowsFormsApp1
 {
     public partial class selerr_menu : Form
     {
-        // ===== АВТОБЛОКИРОВКА =====
+        //  БЛОКИРОВКА 
         private Timer _inactivityTimer;
-        private const int InactivityIntervalMs = 300000; // 5 минут
-        // ===========================
+        private int _inactivityIntervalMs;
 
         public selerr_menu()
         {
@@ -18,7 +18,17 @@ namespace WindowsFormsApp1
 
         private void InitInactivity()
         {
-            _inactivityTimer = new Timer { Interval = InactivityIntervalMs };
+            // Читаем время бездействия из App.config (по умолчанию 30 секунд)
+            int timeoutSeconds = 30;
+            string configValue = ConfigurationManager.AppSettings["inactivityTimeoutSeconds"];
+            if (!string.IsNullOrEmpty(configValue) && int.TryParse(configValue, out int parsed))
+            {
+                timeoutSeconds = parsed;
+            }
+
+            _inactivityIntervalMs = timeoutSeconds * 1000;
+
+            _inactivityTimer = new Timer { Interval = _inactivityIntervalMs };
             _inactivityTimer.Tick += InactivityTick;
 
             HookActivity(this);
@@ -31,11 +41,11 @@ namespace WindowsFormsApp1
         {
             foreach (Control c in parent.Controls)
             {
-                c.MouseMove += OnActivity;
-                c.MouseClick += OnActivity;
-                c.KeyDown += OnActivity;
+                c.MouseMove += OnActivity;   // <-- Движение мыши
+                c.MouseClick += OnActivity;  // <-- Клик мыши
+                c.KeyDown += OnActivity;     // <-- Нажатие клавиши
                 if (c.HasChildren)
-                    HookActivity(c);
+                    HookActivity(c);         // <-- Рекурсия для вложенных элементов
             }
         }
 
@@ -54,13 +64,14 @@ namespace WindowsFormsApp1
             _inactivityTimer?.Stop();
         }
 
+        //  метод InactivityTick 
         private void InactivityTick(object sender, EventArgs e)
         {
             _inactivityTimer.Stop();
 
             MessageBox.Show(
-                "Сессия завершена из-за неактивности.\nВойдите заново.",
-                "Внимание",
+                "Система заблокирована из-за бездействия.\nВойдите заново.",
+                "Блокировка",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
@@ -78,7 +89,6 @@ namespace WindowsFormsApp1
             Session.RoleId = 0;
             Session.RoleName = "";
         }
-        // ===========================
 
         private void OpenChildForm(Form child)
         {
@@ -86,7 +96,7 @@ namespace WindowsFormsApp1
             this.Hide();
             child.ShowDialog();
             this.Show();
-            ResetInactivity();     // вернулись — отсчёт 5 минут заново
+            ResetInactivity();     // вернулись — отсчёт заново
         }
 
         // просмотр заказов

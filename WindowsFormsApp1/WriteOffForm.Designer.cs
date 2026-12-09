@@ -192,7 +192,6 @@
             this.Name = "WriteOffForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Списание товаров";
-            this.Load += new System.EventHandler(this.WriteOffForm_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dataGridViewItems)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();

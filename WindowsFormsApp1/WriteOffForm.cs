@@ -142,7 +142,7 @@ namespace WindowsFormsApp1
                     string reason = row["Reason"].ToString();
                     decimal sum = Convert.ToDecimal(row["Sum"]);
 
-                    // 1. Записываем в историю списаний
+                    //  Записываем в историю списаний
                     Db.Execute(@"
                         INSERT INTO WriteOffs (id_Product, Quantity, Reason, TotalSum, Date_WriteOff, User_id)
                         VALUES (@prod, @qty, @reason, @sum, NOW(), @user)",
@@ -152,13 +152,13 @@ namespace WindowsFormsApp1
                         new MySqlParameter("@sum", sum),
                         new MySqlParameter("@user", userId));
 
-                    // 2. Обновляем остаток на складе
+                    //  Обновляем остаток на складе
                     Db.Execute("UPDATE Products SET count = count - @qty WHERE article = @prod",
                         new MySqlParameter("@qty", quantity),
                         new MySqlParameter("@prod", article));
                 }
 
-                // 3. Генерируем документ
+                // Генерируем документ
                 GenerateAct();
 
                 MessageBox.Show("Списание успешно оформлено!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -234,12 +234,9 @@ namespace WindowsFormsApp1
 
         private void buttonClose_Click(object sender, EventArgs e)
         {
+            selerr_menu f1 = new selerr_menu();
+            f1.ShowDialog();
             this.Close();
-        }
-
-        private void WriteOffForm_Load(object sender, EventArgs e)
-        {
-            //рр
         }
     }
 }

@@ -124,5 +124,12 @@ namespace WindowsFormsApp1
             new Form1().ShowDialog();
             this.Close();
         }
+
+        private void button6_Click(object sender, EventArgs e)
+        {
+            WriteOffForm f1 = new WriteOffForm();
+            f1.ShowDialog();
+            this.Close();
+        }
     }
 }

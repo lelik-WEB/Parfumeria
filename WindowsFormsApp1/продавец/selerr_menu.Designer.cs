@@ -37,6 +37,7 @@
             this.button2 = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
             this.pictureBox1 = new System.Windows.Forms.PictureBox();
+            this.button6 = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox2)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).BeginInit();
             this.SuspendLayout();
@@ -48,9 +49,9 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.button4.BackColor = System.Drawing.Color.Cornsilk;
             this.button4.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, ((System.Drawing.FontStyle)((System.Drawing.FontStyle.Bold | System.Drawing.FontStyle.Italic))), System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.button4.Location = new System.Drawing.Point(433, 303);
+            this.button4.Location = new System.Drawing.Point(446, 395);
             this.button4.Name = "button4";
-            this.button4.Size = new System.Drawing.Size(294, 34);
+            this.button4.Size = new System.Drawing.Size(279, 40);
             this.button4.TabIndex = 13;
             this.button4.Text = "Выйти из учётной записи";
             this.button4.UseVisualStyleBackColor = false;
@@ -65,7 +66,7 @@
             this.button1.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
             this.button1.Location = new System.Drawing.Point(454, 56);
             this.button1.Name = "button1";
-            this.button1.Size = new System.Drawing.Size(234, 38);
+            this.button1.Size = new System.Drawing.Size(232, 48);
             this.button1.TabIndex = 10;
             this.button1.Text = "Просмотр товаров";
             this.button1.UseVisualStyleBackColor = false;
@@ -78,9 +79,9 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.button3.BackColor = System.Drawing.Color.Coral;
             this.button3.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.button3.Location = new System.Drawing.Point(454, 114);
+            this.button3.Location = new System.Drawing.Point(455, 127);
             this.button3.Name = "button3";
-            this.button3.Size = new System.Drawing.Size(234, 38);
+            this.button3.Size = new System.Drawing.Size(232, 49);
             this.button3.TabIndex = 14;
             this.button3.Text = "Клиенты";
             this.button3.UseVisualStyleBackColor = false;
@@ -93,9 +94,9 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.button5.BackColor = System.Drawing.Color.Coral;
             this.button5.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.button5.Location = new System.Drawing.Point(455, 173);
+            this.button5.Location = new System.Drawing.Point(456, 197);
             this.button5.Name = "button5";
-            this.button5.Size = new System.Drawing.Size(233, 38);
+            this.button5.Size = new System.Drawing.Size(231, 47);
             this.button5.TabIndex = 16;
             this.button5.Text = "Новый заказ";
             this.button5.UseVisualStyleBackColor = false;
@@ -109,7 +110,7 @@
             this.pictureBox2.Image = ((System.Drawing.Image)(resources.GetObject("pictureBox2.Image")));
             this.pictureBox2.Location = new System.Drawing.Point(21, 56);
             this.pictureBox2.Name = "pictureBox2";
-            this.pictureBox2.Size = new System.Drawing.Size(397, 277);
+            this.pictureBox2.Size = new System.Drawing.Size(395, 375);
             this.pictureBox2.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pictureBox2.TabIndex = 17;
             this.pictureBox2.TabStop = false;
@@ -121,9 +122,9 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.button2.BackColor = System.Drawing.Color.Coral;
             this.button2.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.button2.Location = new System.Drawing.Point(455, 230);
+            this.button2.Location = new System.Drawing.Point(456, 264);
             this.button2.Name = "button2";
-            this.button2.Size = new System.Drawing.Size(233, 38);
+            this.button2.Size = new System.Drawing.Size(231, 48);
             this.button2.TabIndex = 18;
             this.button2.Text = "Учёт заказов";
             this.button2.UseVisualStyleBackColor = false;
@@ -152,13 +153,29 @@
             this.pictureBox1.TabIndex = 20;
             this.pictureBox1.TabStop = false;
             // 
+            // button6
+            // 
+            this.button6.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.button6.BackColor = System.Drawing.Color.Coral;
+            this.button6.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Italic, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
+            this.button6.Location = new System.Drawing.Point(456, 330);
+            this.button6.Name = "button6";
+            this.button6.Size = new System.Drawing.Size(231, 47);
+            this.button6.TabIndex = 21;
+            this.button6.Text = "Списание товаров";
+            this.button6.UseVisualStyleBackColor = false;
+            this.button6.Click += new System.EventHandler(this.button6_Click);
+            // 
             // selerr_menu
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.White;
-            this.ClientSize = new System.Drawing.Size(739, 349);
+            this.ClientSize = new System.Drawing.Size(737, 447);
             this.ControlBox = false;
+            this.Controls.Add(this.button6);
             this.Controls.Add(this.pictureBox1);
             this.Controls.Add(this.label1);
             this.Controls.Add(this.button2);
@@ -186,5 +203,6 @@
         private System.Windows.Forms.Button button2;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.PictureBox pictureBox1;
+        private System.Windows.Forms.Button button6;
     }
 }

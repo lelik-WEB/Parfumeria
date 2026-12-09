@@ -36,25 +36,22 @@ namespace WindowsFormsApp1
 
             // Загружаем пользователей в ComboBox (Задание 02)
             LoadUsers();
-
             GenerateCaptcha();
             comboBox1.Focus();
         }
 
-        // === ЗАГРУЗКА ПОЛЬЗОВАТЕЛЕЙ В COMBOBOX (Issue #5) ===
+        //  ЗАГРУЗКА ПОЛЬЗОВАТЕЛЕЙ В COMBOBOX (Issue #5) 
         private void LoadUsers()
         {
             try
             {
                 // Получаем ФИО и логины из БД
                 var dt = Db.Query("SELECT Login, Full_Name FROM Users ORDER BY Full_Name");
-
                 // Добавляем учетную запись admin (по заданию её нет в БД) (Issue #6)
                 DataRow adminRow = dt.NewRow();
                 adminRow["Login"] = "admin";
                 adminRow["Full_Name"] = "Администратор (по умолчанию)";
                 dt.Rows.InsertAt(adminRow, 0); // Вставляем первым
-
                 comboBox1.DisplayMember = "Full_Name"; // Показываем ФИО
                 comboBox1.ValueMember = "Login";       // Значение - Логин
                 comboBox1.DataSource = dt;
@@ -118,7 +115,7 @@ namespace WindowsFormsApp1
         // КНОПКА «ВХОД»
         private async void button1_Click(object sender, EventArgs e)
         {
-            // ----- 1. Проверка блокировки -----
+            //  Проверка блокировки 
             if (DateTime.Now < blockUntil)
             {
                 int sec = (int)Math.Ceiling((blockUntil - DateTime.Now).TotalSeconds);
@@ -132,7 +129,7 @@ namespace WindowsFormsApp1
             string password = textBox1.Text;
             string captcha = textBox2.Text.Trim();
 
-            // ----- 2. Обязательные поля -----
+            //  Обязательные поля 
             if (string.IsNullOrEmpty(login))
             {
                 MessageBox.Show("Выберите пользователя!", "Ошибка",
@@ -149,7 +146,7 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // ----- 3. Проверка капчи (только после 1-й неудачной попытки) -----
+            // Проверка капчи (только после 1-й неудачной попытки) 
             if (failedAttempts >= 1)
             {
                 if (string.IsNullOrWhiteSpace(captcha))
@@ -178,7 +175,7 @@ namespace WindowsFormsApp1
                 }
             }
 
-            // === ПРОВЕРКА ADMIN (НЕ В БД) (Issue #6) ===
+            //  ПРОВЕРКА ADMIN (НЕ В БД) (Issue #6) 
             if (login == "admin" && password == "admin")
             {
                 MessageBox.Show("Добро пожаловать, Администратор (по умолчанию)!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -196,7 +193,7 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // === ПРОВЕРКА ОБЫЧНЫХ ПОЛЬЗОВАТЕЛЕЙ (С ХЕШЕМ) (Issue #4) ===
+            //  ПРОВЕРКА  ПОЛЬЗОВАТЕЛЕЙ (С ХЕШЕМ) (Issue #4) 
             try
             {
                 var dt = Db.Query(
@@ -207,15 +204,12 @@ namespace WindowsFormsApp1
                     new MySqlParameter("@l", login),
                     new MySqlParameter("@p", password));
 
-                // ----- 5. Неудача -----
+                //  Неудача 
                 if (dt.Rows.Count == 0)
                 {
                     failedAttempts = 1;
-
-                    // Точное сообщение из задания
                     MessageBox.Show("Вы ввели неверный логин или пароль. Пожалуйста, проверьте ещё раз введенные данные.",
                         "Ошибка авторизации", MessageBoxButtons.OK, MessageBoxIcon.Error);
-
                     // Показываем элементы капчи
                     pictureBox1.Visible = true;
                     textBox2.Visible = true;
@@ -228,15 +222,13 @@ namespace WindowsFormsApp1
                     return;
                 }
 
-                // ----- 6. УСПЕХ -----
+                // УСПЕХ 
                 var row = dt.Rows[0];
-
                 Session.UserId = Convert.ToInt32(row["id_User"]);
                 Session.Login = row["Login"].ToString();
                 Session.FullName = row["Full_Name"].ToString();
                 Session.RoleId = Convert.ToInt32(row["Role_id"]);
                 Session.RoleName = row["roles"].ToString();
-
                 MessageBox.Show(
                     $"Добро пожаловать, {Session.FullName}!\nРоль: {Session.RoleName}",
                     "Успешный вход", MessageBoxButtons.OK, MessageBoxIcon.Information);

@@ -329,5 +329,10 @@ namespace WindowsFormsApp1
             GenerateCaptcha();
             comboBox1.Focus();
         }
+        //смена капчи(заново генерация)
+        private void pictureBox3_Click(object sender, EventArgs e)
+        {
+            GenerateCaptcha();
+        }
     }
 }

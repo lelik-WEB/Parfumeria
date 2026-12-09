@@ -5,8 +5,9 @@ using System.IO;
 using System.Text;
 using System.Windows.Forms;
 using System.Linq;
-using System.Diagnostics; // ДОБАВЛЕНО для Process.Start
+using System.Diagnostics;
 using MySql.Data.MySqlClient;
+using System.Collections.Generic;
 
 namespace WindowsFormsApp1
 {
@@ -16,6 +17,12 @@ namespace WindowsFormsApp1
         private int selectedClientId = 0;
         private string selectedClientName = "Не выбран";
         private string selectedClientPhone = "-";
+
+        // Для пагинации
+        private int currentPage = 0;
+        private const int PageSize = 3;
+        private const string PlaceholderFile = "p1013.png";
+        private int totalRows = 0;
 
         public new_order()
         {
@@ -28,12 +35,12 @@ namespace WindowsFormsApp1
             DateTime today = DateTime.Today;
 
             dateTimePicker1.MinDate = today;
-            dateTimePicker1.MaxDate = today;  // Максимальная дата = сегодня
+            dateTimePicker1.MaxDate = today;
             dateTimePicker1.Value = today;
             dateTimePicker1.Format = DateTimePickerFormat.Custom;
             dateTimePicker1.CustomFormat = "dd.MM.yyyy";
             dateTimePicker1.ShowUpDown = false;
-            dateTimePicker1.Enabled = false;  // БЛОКИРУЕМ ВОЗМОЖНОСТЬ ИЗМЕНЕНИЯ
+            dateTimePicker1.Enabled = false;
 
             // Настройка таблиц
             dataGridViewProducts.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -43,14 +50,6 @@ namespace WindowsFormsApp1
             dataGridViewCart.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dataGridViewCart.MultiSelect = false;
             dataGridViewCart.ReadOnly = true;
-
-            dataGridView3.AllowUserToAddRows = false;
-            dataGridView3.AllowUserToDeleteRows = false;
-            dataGridView3.ReadOnly = true;
-            dataGridView3.RowHeadersVisible = false;
-            dataGridView3.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dataGridView3.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dataGridView3.MultiSelect = false;
 
             InitCart();
             LoadProducts();
@@ -72,6 +71,7 @@ namespace WindowsFormsApp1
                 SelectProductInGrid(article);
         }
 
+        // ===== КОРЗИНА =====
         private void InitCart()
         {
             cartTable = new DataTable();
@@ -105,7 +105,175 @@ namespace WindowsFormsApp1
             UpdateTotalSum();
         }
 
-        // ДОБАВЛЕНИЕ В КОРЗИНУ
+        // ===== ЗАГРУЗКА ТОВАРОВ (МАКЕТ) =====
+        private void LoadProducts()
+        {
+            string baseSql = @"
+                FROM Products p
+                WHERE p.count > 0";
+
+            // 1. Считаем общее количество
+            string countSql = "SELECT COUNT(*) " + baseSql;
+            totalRows = Convert.ToInt32(Db.Query(countSql).Rows[0][0]);
+
+            // 2. Данные с LIMIT и OFFSET
+            string dataSql = "SELECT p.article, p.name_product, p.descriptions, p.count, p.price, p.photo "
+                             + baseSql + " ORDER BY p.name_product"
+                             + $" LIMIT {PageSize} OFFSET {currentPage * PageSize}";
+
+            try
+            {
+                DataTable dt = Db.Query(dataSql);
+
+                // Создаём таблицу для вывода
+                DataTable resultTable = new DataTable();
+                resultTable.Columns.Add("Article", typeof(int));
+                resultTable.Columns.Add("Фото", typeof(Image));
+                resultTable.Columns.Add("Информация", typeof(string));
+                resultTable.Columns.Add("Скидка", typeof(string));
+
+                foreach (DataRow row in dt.Rows)
+                {
+                    int article = Convert.ToInt32(row["article"]);
+                    string name = row["name_product"].ToString();
+                    string desc = row["descriptions"].ToString();
+                    int count = Convert.ToInt32(row["count"]);
+                    decimal price = Convert.ToDecimal(row["price"]);
+                    string photoFile = row["photo"]?.ToString() ?? "";
+
+                    Image img = LoadImage(photoFile);
+                    string info = $"{name}\nОписание: {desc}\nЦена: {price:N2} руб.\nВ наличии: {count} шт.";
+                    int discount = CalculateDiscount(count);
+                    string discountText = discount > 0 ? $"-{discount}%" : "Без скидки";
+
+                    resultTable.Rows.Add(article, img, info, discountText);
+                }
+
+                dataGridViewProducts.DataSource = resultTable;
+
+                // Настройка колонок
+                dataGridViewProducts.Columns["Article"].Visible = false;
+                dataGridViewProducts.Columns["Фото"].Width = 120;
+                dataGridViewProducts.Columns["Фото"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                ((DataGridViewImageColumn)dataGridViewProducts.Columns["Фото"]).ImageLayout = DataGridViewImageCellLayout.Zoom;
+
+                dataGridViewProducts.Columns["Информация"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                dataGridViewProducts.Columns["Информация"].DefaultCellStyle.Font = new Font("Arial", 10F);
+                dataGridViewProducts.Columns["Информация"].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+
+                dataGridViewProducts.Columns["Скидка"].Width = 120;
+                dataGridViewProducts.Columns["Скидка"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+
+                dataGridViewProducts.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+                dataGridViewProducts.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
+                dataGridViewProducts.RowTemplate.Height = 120;
+
+                foreach (DataGridViewRow row in dataGridViewProducts.Rows)
+                {
+                    row.Height = 120;
+                }
+
+                Pagination();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Ошибка загрузки товаров: " + ex.Message);
+            }
+        }
+
+        // ===== ПАГИНАЦИЯ =====
+        void Pagination()
+        {
+            for (int j = 0, count = this.Controls.Count; j < count; ++j)
+            {
+                this.Controls.RemoveByKey("page" + j);
+            }
+
+            int size = totalRows / PageSize;
+            if (totalRows % PageSize != 0) size += 1;
+
+            if (size == 0) return;
+
+            List<int> pagesToShow = new List<int>();
+            if (size <= 4)
+            {
+                for (int i = 1; i <= size; i++) pagesToShow.Add(i);
+            }
+            else
+            {
+                pagesToShow.Add(1);
+                pagesToShow.Add(2);
+                pagesToShow.Add(3);
+                if (currentPage + 1 > 3 && currentPage + 1 < size)
+                    pagesToShow.Add(currentPage + 1);
+                pagesToShow.Add(size);
+            }
+
+            pagesToShow = pagesToShow.Distinct().OrderBy(x => x).ToList();
+            int posX = dataGridViewProducts.Left;
+            int posY = dataGridViewProducts.Bottom + 10;
+            int step = 30;
+
+            for (int i = 0; i < pagesToShow.Count; i++)
+            {
+                if (i > 0 && pagesToShow[i] - pagesToShow[i - 1] > 1)
+                {
+                    Label dots = new Label();
+                    dots.Text = "...";
+                    dots.AutoSize = true;
+                    dots.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
+                    dots.Location = new Point(posX, posY);
+                    this.Controls.Add(dots);
+                    posX += 25;
+                }
+
+                int pageNum = pagesToShow[i];
+                LinkLabel ll = new LinkLabel();
+                ll.Text = pageNum.ToString();
+                ll.Name = "page" + pageNum;
+                ll.AutoSize = true;
+                ll.Font = new Font("Microsoft Sans Serif", 10F, FontStyle.Bold);
+                ll.Location = new Point(posX, posY);
+                ll.Tag = pageNum;
+                ll.Click += new EventHandler(LinkLabel_Click);
+                this.Controls.Add(ll);
+
+                if (pageNum == currentPage + 1)
+                {
+                    ll.LinkBehavior = LinkBehavior.NeverUnderline;
+                    ll.LinkColor = Color.Coral;
+                }
+                else
+                {
+                    ll.LinkBehavior = LinkBehavior.AlwaysUnderline;
+                    ll.LinkColor = Color.Blue;
+                }
+
+                posX += step;
+            }
+        }
+
+        private void LinkLabel_Click(object sender, EventArgs e)
+        {
+            LinkLabel l = sender as LinkLabel;
+            if (l == null || l.Tag == null) return;
+
+            int pageNum = Convert.ToInt32(l.Tag);
+
+            foreach (var ctrl in this.Controls)
+            {
+                if (ctrl is LinkLabel link)
+                {
+                    link.LinkBehavior = LinkBehavior.AlwaysUnderline;
+                    link.LinkColor = Color.Blue;
+                }
+            }
+
+            currentPage = pageNum - 1;
+            LoadProducts();
+        }
+
+        // ===== ДОБАВЛЕНИЕ В КОРЗИНУ =====
         private void AddToCart_Click(object sender, EventArgs e)
         {
             if (dataGridViewProducts.CurrentRow == null)
@@ -116,16 +284,22 @@ namespace WindowsFormsApp1
 
             var row = dataGridViewProducts.CurrentRow;
 
-            if (row.Cells["Артикул"].Value == null || row.Cells["Артикул"].Value == DBNull.Value)
+            if (row.Cells["Article"].Value == null || row.Cells["Article"].Value == DBNull.Value)
             {
                 MessageBox.Show("Некорректные данные товара!", "Ошибка");
                 return;
             }
 
-            int article = Convert.ToInt32(row.Cells["Артикул"].Value);
-            string name = row.Cells["Название"].Value?.ToString() ?? "";
-            decimal price = Convert.ToDecimal(row.Cells["Цена"].Value);
-            int stock = Convert.ToInt32(row.Cells["Наличие"].Value);
+            int article = Convert.ToInt32(row.Cells["Article"].Value);
+
+            var dt = Db.Query("SELECT name_product, price, count FROM Products WHERE article = @a",
+                new MySqlParameter("@a", article));
+
+            if (dt.Rows.Count == 0) return;
+
+            string name = dt.Rows[0]["name_product"].ToString();
+            decimal price = Convert.ToDecimal(dt.Rows[0]["price"]);
+            int stock = Convert.ToInt32(dt.Rows[0]["count"]);
 
             if (stock < 1)
             {
@@ -154,7 +328,7 @@ namespace WindowsFormsApp1
             UpdateTotalSum();
         }
 
-        // УДАЛЕНИЕ ИЗ КОРЗИНЫ
+        // ===== УДАЛЕНИЕ ИЗ КОРЗИНЫ =====
         private void RemoveFromCart_Click(object sender, EventArgs e)
         {
             if (dataGridViewCart.CurrentRow == null) return;
@@ -167,54 +341,7 @@ namespace WindowsFormsApp1
             }
         }
 
-        private void dataGridViewProducts_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0) AddToCart_Click(sender, e);
-        }
-
-        // ВЫВОД КАРТИНКИ И СОСТАВА
-        private void dataGridViewProducts_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0) return;
-
-            var row = dataGridViewProducts.Rows[e.RowIndex];
-
-            LoadPhotoIntoPictureBox(row.Cells["Фото"].Value?.ToString());
-
-            try
-            {
-                int article = Convert.ToInt32(row.Cells["Артикул"].Value);
-
-                var dt = Db.Query("SELECT descriptions FROM Products WHERE article = @a",
-                    new MySqlParameter("@a", article));
-
-                string description = "Описание отсутствует";
-                if (dt.Rows.Count > 0 && dt.Rows[0]["descriptions"] != DBNull.Value)
-                {
-                    description = dt.Rows[0]["descriptions"].ToString();
-                }
-
-                DataTable infoTable = new DataTable();
-                infoTable.Columns.Add("Характеристика", typeof(string));
-                infoTable.Columns.Add("Значение", typeof(string));
-
-                infoTable.Rows.Add("Артикул", article.ToString());
-                infoTable.Rows.Add("Название", row.Cells["Название"].Value?.ToString());
-                infoTable.Rows.Add("Цена", $"{row.Cells["Цена"].Value} руб.");
-                infoTable.Rows.Add("Наличие", $"{row.Cells["Наличие"].Value} шт.");
-                infoTable.Rows.Add("Описание", description);
-
-                dataGridView3.DataSource = infoTable;
-                dataGridView3.Columns[0].Width = 100;
-                dataGridView3.Columns[1].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка состава: " + ex.Message);
-            }
-        }
-
-        // ПЛЮСИК В КОРЗИНЕ
+        // ===== ПЛЮСИК В КОРЗИНЕ =====
         private void dataGridViewCart_CellContentClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex >= 0 && dataGridViewCart.Columns[e.ColumnIndex].Name == "PlusButton")
@@ -256,69 +383,74 @@ namespace WindowsFormsApp1
             }
         }
 
-        // ПОДСЧЕТ СУММЫ
+        // ===== ПОДСЧЕТ СУММЫ (БЕЗ СКИДКИ ПО ПЯТНИЦАМ) =====
         private void UpdateTotalSum()
         {
-            // Защита от вызова до инициализации корзины
             if (cartTable == null) return;
 
             decimal totalWithoutDiscount = 0;
             foreach (DataRow row in cartTable.Rows)
                 totalWithoutDiscount += Convert.ToDecimal(row["Sum"]);
 
-            // Скидка считается от ДАТЫ ЗАКАЗА
-            DateTime orderDate = dateTimePicker1.Value.Date;
-            decimal discountPercent = orderDate.DayOfWeek == DayOfWeek.Friday ? 10 : 0;
-            decimal discountAmount = totalWithoutDiscount * (discountPercent / 100);
-            decimal totalWithDiscount = totalWithoutDiscount - discountAmount;
-
+            // Скидка по пятницам УБРАНА. Выводим просто сумму.
             label7.Text = $"{totalWithoutDiscount:N2} руб.";
-            label8.Text = $"{discountAmount:N2} руб. ({discountPercent}%)";
-            label4.Text = $"{totalWithDiscount:N2} руб.";
+            label8.Text = "0,00 руб. (0%)"; // Скидка не применяется
+            label4.Text = $"{totalWithoutDiscount:N2} руб.";
         }
 
-        private void LoadPhotoIntoPictureBox(string fileName)
+        // ===== ЗАГРУЗКА КАРТИНКИ =====
+        private Image LoadImage(string fileName)
         {
-            pictureBox2.Image = null;
-            if (string.IsNullOrWhiteSpace(fileName)) return;
+            if (string.IsNullOrWhiteSpace(fileName))
+                return LoadPlaceholder();
 
-            string baseDir = Application.StartupPath;
-
-            string path1 = Path.Combine(baseDir, "Recuserse", fileName);
-            string path2 = Path.Combine(baseDir, "..", "..", "Recuserse", fileName);
-            string path3 = Path.Combine(baseDir, fileName);
-
-            string finalPath = null;
-
-            if (File.Exists(path1)) finalPath = path1;
-            else if (File.Exists(path2)) finalPath = path2;
-            else if (File.Exists(path3)) finalPath = path3;
-
-            if (finalPath == null)
+            string path = Path.Combine(Application.StartupPath, "Recuserse", fileName);
+            if (!File.Exists(path))
             {
-                string altFileName = Path.ChangeExtension(fileName, ".png");
-                string altPath1 = Path.Combine(baseDir, "Recuserse", altFileName);
-                string altPath2 = Path.Combine(baseDir, "..", "..", "Recuserse", altFileName);
-
-                if (File.Exists(altPath1)) finalPath = altPath1;
-                else if (File.Exists(altPath2)) finalPath = altPath2;
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", fileName));
+                if (File.Exists(alt)) path = alt;
             }
 
-            if (finalPath != null)
+            if (File.Exists(path))
             {
                 try
                 {
-                    byte[] bytes = File.ReadAllBytes(finalPath);
+                    byte[] bytes = File.ReadAllBytes(path);
                     using (var ms = new MemoryStream(bytes))
                     {
-                        pictureBox2.Image = Image.FromStream(ms);
+                        return Image.FromStream(ms);
                     }
                 }
-                catch { /* Игнорируем ошибки */ }
+                catch { return LoadPlaceholder(); }
             }
+            return LoadPlaceholder();
         }
 
-        // ВЫБОР КЛИЕНТА
+        private Image LoadPlaceholder()
+        {
+            string placeholderPath = Path.Combine(Application.StartupPath, "Recuserse", PlaceholderFile);
+            if (!File.Exists(placeholderPath))
+            {
+                string alt = Path.GetFullPath(Path.Combine(Application.StartupPath, "..", "Recuserse", PlaceholderFile));
+                if (File.Exists(alt)) placeholderPath = alt;
+            }
+
+            if (File.Exists(placeholderPath))
+            {
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(placeholderPath);
+                    using (var ms = new MemoryStream(bytes))
+                    {
+                        return Image.FromStream(ms);
+                    }
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        // ===== ВЫБОР КЛИЕНТА =====
         private void button3_Click(object sender, EventArgs e)
         {
             client_form cf = new client_form();
@@ -374,10 +506,9 @@ namespace WindowsFormsApp1
             return phone;
         }
 
-        // ОФОРМЛЕНИЕ ЗАКАЗА
+        // ===== ОФОРМЛЕНИЕ ЗАКАЗА =====
         private void button5_Click(object sender, EventArgs e)
         {
-            // === КОНТРОЛЬ ДАТЫ ЗАКАЗА ===
             DateTime selectedDate = dateTimePicker1.Value.Date;
             DateTime today = DateTime.Today;
             DateTime maxDate = today.AddDays(14);
@@ -414,7 +545,6 @@ namespace WindowsFormsApp1
                     "Внимание", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (result == DialogResult.No) return;
 
-                // Ищем "Анонимного клиента" в базе
                 var anonQuery = Db.Query("SELECT id_clients FROM Clients WHERE FIO_clients = 'Анонимный покупатель'");
 
                 if (anonQuery.Rows.Count > 0)
@@ -423,7 +553,6 @@ namespace WindowsFormsApp1
                 }
                 else
                 {
-                    // Если такого нет — создаем
                     Db.Execute("INSERT INTO Clients (FIO_clients, mobila_clients) VALUES ('Анонимный покупатель', 0)");
                     var newId = Db.Query("SELECT LAST_INSERT_ID()");
                     selectedClientId = Convert.ToInt32(newId.Rows[0][0]);
@@ -480,7 +609,6 @@ namespace WindowsFormsApp1
 
                 string savedFilePath = CreateWordReceipt(orderId);
 
-                // Открываем чек в Word (или ассоциированной программе)
                 try
                 {
                     Process.Start(new ProcessStartInfo(savedFilePath) { UseShellExecute = true });
@@ -494,7 +622,6 @@ namespace WindowsFormsApp1
                 MessageBox.Show($"Заказ №{orderId} успешно оформлен!\n\nЧек сохранен в файл:\n{savedFilePath}",
                     "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                // Очистка
                 cartTable.Clear();
                 UpdateTotalSum();
                 LoadProducts();
@@ -509,6 +636,7 @@ namespace WindowsFormsApp1
             }
         }
 
+        // ===== ЧЕК В WORD =====
         private string CreateWordReceipt(int orderId)
         {
             string fileName = $"Чек_Заказ_{orderId}_{DateTime.Now:dd_MM_yyyy_HH_mm}.doc";
@@ -552,17 +680,9 @@ namespace WindowsFormsApp1
             }
             sb.Append("</table>");
 
-            // Скидка считается от ДАТЫ ЗАКАЗА
-            DateTime orderDate = dateTimePicker1.Value.Date;
-            decimal discountPercent = orderDate.DayOfWeek == DayOfWeek.Friday ? 10 : 0;
-            decimal discountAmount = totalWithoutDiscount * (discountPercent / 100);
-            decimal totalWithDiscount = totalWithoutDiscount - discountAmount;
-
+            // Скидка по пятницам УБРАНА
             sb.Append("<div class='footer'>");
-            sb.Append($"<p>Сумма без скидки: {totalWithoutDiscount:N2} руб.</p>");
-            if (discountPercent > 0)
-                sb.Append($"<p>Скидка ({discountPercent}%): {discountAmount:N2} руб.</p>");
-            sb.Append($"<p>ИТОГО К ОПЛАТЕ: {totalWithDiscount:N2} руб.</p>");
+            sb.Append($"<p>ИТОГО К ОПЛАТЕ: {totalWithoutDiscount:N2} руб.</p>");
             sb.Append("</div>");
             sb.Append("<br><br><p>Спасибо за покупку!</p>");
             sb.Append("</body></html>");
@@ -579,25 +699,13 @@ namespace WindowsFormsApp1
             return fullPath;
         }
 
-        private void LoadProducts()
+        // ===== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ =====
+        private int CalculateDiscount(int count)
         {
-            try
-            {
-                var dt = Db.Query(@"
-                    SELECT p.article AS 'Артикул', p.name_product AS 'Название', 
-                           p.price AS 'Цена', p.count AS 'Наличие', p.photo AS 'Фото'
-                    FROM Products p
-                    WHERE p.count > 0 
-                    ORDER BY p.name_product");
-
-                dataGridViewProducts.DataSource = dt;
-                if (dataGridViewProducts.Columns.Contains("Фото"))
-                    dataGridViewProducts.Columns["Фото"].Visible = false;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка загрузки товаров: " + ex.Message);
-            }
+            if (count > 1000) return 20;
+            if (count > 500) return 15;
+            if (count > 200) return 10;
+            return 0;
         }
 
         private void GenerateOrderNumber()
@@ -615,7 +723,7 @@ namespace WindowsFormsApp1
         {
             foreach (DataGridViewRow row in dataGridViewProducts.Rows)
             {
-                if (Convert.ToInt32(row.Cells["Артикул"].Value) == article)
+                if (Convert.ToInt32(row.Cells["Article"].Value) == article)
                 {
                     row.Selected = true;
                     dataGridViewProducts.FirstDisplayedScrollingRowIndex = row.Index;
@@ -625,10 +733,8 @@ namespace WindowsFormsApp1
             }
         }
 
-        //  метода button4_Click (Выход)
         private void button4_Click(object sender, EventArgs e)
         {
-            // Если корзина НЕ пуста, предлагаем отменить заказ
             if (cartTable.Rows.Count > 0)
             {
                 var result = MessageBox.Show(
@@ -639,13 +745,11 @@ namespace WindowsFormsApp1
 
                 if (result == DialogResult.Yes)
                 {
-                    // --- ПРОВЕРКА: ЗАПИСЫВАЕМ ТОЛЬКО ЕСЛИ ВЫБРАН КЛИЕНТ ---
                     if (selectedClientId > 0)
                     {
-                        bool success = SaveOrderToDb(1); // 1 = Отменён
+                        bool success = SaveOrderToDb(1);
                         if (success)
                         {
-                            // Очищаем корзину
                             cartTable.Clear();
                             UpdateTotalSum();
                             LoadProducts();
@@ -657,7 +761,6 @@ namespace WindowsFormsApp1
                     }
                     else
                     {
-                        // Клиент не выбран — просто очищаем корзину и выходим
                         MessageBox.Show("Клиент не выбран. Заказ не будет сохранён в базе.",
                             "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
@@ -670,11 +773,10 @@ namespace WindowsFormsApp1
                 }
                 else
                 {
-                    return; // Пользователь передумал выходить
+                    return;
                 }
             }
 
-            // Переход в меню
             this.Hide();
             new selerr_menu().ShowDialog();
             this.Show();
@@ -684,10 +786,9 @@ namespace WindowsFormsApp1
         {
             try
             {
-                // ЗАЩИТА: Если корзина пуста, сохранять нечего
                 if (cartTable.Rows.Count == 0)
                 {
-                    return true; // Просто выходим, ничего не сохраняя
+                    return true;
                 }
 
                 int userId = Session.UserId > 0 ? Session.UserId : 11;
@@ -771,7 +872,6 @@ namespace WindowsFormsApp1
             else if (dateTimePicker1.Value.Date > maxDate)
                 dateTimePicker1.Value = maxDate;
 
-            // Пересчёт скидки при смене даты заказа
             UpdateTotalSum();
         }
 

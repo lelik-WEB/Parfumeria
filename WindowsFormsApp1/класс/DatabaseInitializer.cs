@@ -129,7 +129,19 @@ namespace WindowsFormsApp1
                     FOREIGN KEY (Product_article) REFERENCES Products(article) ON DELETE RESTRICT,
                     CHECK (count > 0),
                     CHECK (price_per_unit > 0)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+                
+                //Таблица списания товаров
+                                @"CREATE TABLE IF NOT EXISTS WriteOffs (
+                    id_writeoff INT PRIMARY KEY AUTO_INCREMENT,
+                    product_article INT NOT NULL,
+                    quantity INT NOT NULL,
+                    reason VARCHAR(200) NULL,
+                    writeoff_date DATE NOT NULL,
+                    FOREIGN KEY (product_article) REFERENCES Products(article) ON DELETE RESTRICT,
+                    CHECK (quantity > 0)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;"
+
             };
 
             foreach (var query in queries)

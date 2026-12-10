@@ -17,6 +17,7 @@
 
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             this.labelProduct = new System.Windows.Forms.Label();
             this.comboBoxProduct = new System.Windows.Forms.ComboBox();
             this.labelQuantity = new System.Windows.Forms.Label();
@@ -29,6 +30,7 @@
             this.buttonWriteOff = new System.Windows.Forms.Button();
             this.buttonClose = new System.Windows.Forms.Button();
             this.labelTitle = new System.Windows.Forms.Label();
+            this.contextMenuStrip1 = new System.Windows.Forms.ContextMenuStrip(this.components);
             ((System.ComponentModel.ISupportInitialize)(this.dataGridViewItems)).BeginInit();
             this.SuspendLayout();
             // 
@@ -167,6 +169,11 @@
             this.labelTitle.TabIndex = 0;
             this.labelTitle.Text = "Списание товаров";
             // 
+            // contextMenuStrip1
+            // 
+            this.contextMenuStrip1.Name = "contextMenuStrip1";
+            this.contextMenuStrip1.Size = new System.Drawing.Size(61, 4);
+            // 
             // WriteOffForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -212,5 +219,6 @@
         private System.Windows.Forms.Label labelTotal;
         private System.Windows.Forms.Button buttonWriteOff;
         private System.Windows.Forms.Button buttonClose;
+        private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
     }
 }

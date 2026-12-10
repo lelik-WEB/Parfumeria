@@ -11,15 +11,59 @@ namespace WindowsFormsApp1
     public partial class WriteOffForm : Form
     {
         private DataTable writeOffTable;
+        private ToolStripMenuItem удалитьСтрокуToolStripMenuItem;
 
         public WriteOffForm()
         {
             InitializeComponent();
             LoadProducts();
             LoadReasons();
+            InitContextMenu();
             InitTable();
         }
 
+        // Вызвать из конструктора после InitializeComponent()
+        private void InitContextMenu()
+        {
+            // contextMenuStrip1 уже создан дизайнером — НЕ создаём заново.
+            // Просто очищаем на случай, если в дизайнере в него что-то набросали.
+            contextMenuStrip1.Items.Clear();
+
+            удалитьСтрокуToolStripMenuItem = new ToolStripMenuItem("Удалить строку");
+            удалитьСтрокуToolStripMenuItem.Click += удалитьСтрокуToolStripMenuItem_Click;
+            contextMenuStrip1.Items.Add(удалитьСтрокуToolStripMenuItem);
+
+            dataGridViewItems.ContextMenuStrip = contextMenuStrip1;
+
+            dataGridViewItems.CellMouseDown += dataGridViewItems_CellMouseDown;
+        }
+
+        private void dataGridViewItems_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
+            {
+                // Выделяем строку, на которую кликнули
+                dataGridViewItems.ClearSelection();
+                dataGridViewItems.Rows[e.RowIndex].Selected = true;
+            }
+        }
+
+        private void удалитьСтрокуToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (dataGridViewItems.SelectedRows.Count == 0)
+                return;
+
+            // Удаляем из DataTable — грид обновится сам (он привязан через DataSource)
+            foreach (DataGridViewRow row in dataGridViewItems.SelectedRows)
+            {
+                if (row.DataBoundItem is DataRowView drv)
+                {
+                    drv.Row.Delete();          // помечает строку на удаление
+                }
+            }
+            writeOffTable.AcceptChanges();     // физически удаляет помеченные строки
+            UpdateTotal();
+        }
         private void LoadProducts()
         {
             try

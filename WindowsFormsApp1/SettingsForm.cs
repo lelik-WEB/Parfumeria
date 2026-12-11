@@ -15,7 +15,7 @@ namespace WindowsFormsApp1
         private void SettingsForm_Load(object sender, EventArgs e)
         {
             textBox1.Text = ConfigurationManager.AppSettings["host"];
-            textBox2.Text = ConfigurationManager.AppSettings["database"];
+            // textBox2 (база данных) — УДАЛЁН, так как база всегда db23
             textBox3.Text = ConfigurationManager.AppSettings["uid"];
             textBox4.Text = ConfigurationManager.AppSettings["pwd"];
 
@@ -31,9 +31,9 @@ namespace WindowsFormsApp1
                 // Открываем конфигурацию
                 Configuration config = ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.None);
 
-                // Записываем значения из полей
+                // Записываем значения из полей (база фиксирована — db23)
                 config.AppSettings.Settings["host"].Value = textBox1.Text.Trim();
-                config.AppSettings.Settings["database"].Value = textBox2.Text.Trim();
+                config.AppSettings.Settings["database"].Value = "db23"; // фиксированное значение
                 config.AppSettings.Settings["uid"].Value = textBox3.Text.Trim();
                 config.AppSettings.Settings["pwd"].Value = textBox4.Text.Trim();
 
@@ -58,6 +58,19 @@ namespace WindowsFormsApp1
         private void button2_Click(object sender, EventArgs e)
         {
             Application.Exit();
+        }
+
+        private void pictureBox1_Click(object sender, EventArgs e)
+        {
+            // Если пароль скрыт точками — показываем его, и наоборот
+            if (textBox4.PasswordChar == '●')
+            {
+                textBox4.PasswordChar = '\0'; // '\0' означает "не скрывать"
+            }
+            else
+            {
+                textBox4.PasswordChar = '●';
+            }
         }
     }
 }

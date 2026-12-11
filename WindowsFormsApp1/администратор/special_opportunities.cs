@@ -40,17 +40,21 @@ namespace WindowsFormsApp1
         {
             comboBox1.Items.Clear();
             comboBox2.Items.Clear();
-            // Загружаем в ComboBox 
             comboBox1.Items.AddRange(tables.Keys.ToArray());
             comboBox2.Items.AddRange(tables.Keys.ToArray());
-
             comboBox1.SelectedIndex = 0;
             comboBox2.SelectedIndex = 0;
+
+            // Если база только что создана — блокируем импорт/экспорт/бэкап
+            if (Session.IsNewDatabase)
+            {
+                button1.Enabled = false; // Импорт
+                button2.Enabled = false; // Экспорт
+                button3.Enabled = false; // Резервное копирование
+            }
         }
 
-        // =====================================================================
         // АВТОБЭКАП
-        // =====================================================================
         private void AutoBackupIfNeeded()
         {
             try
@@ -444,7 +448,12 @@ namespace WindowsFormsApp1
                     }
 
                     MessageBox.Show("Восстановление БД успешно завершено!", "Успех",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+      MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                    Session.IsNewDatabase = false; // Снимаем ограничения
+                    button1.Enabled = true;
+                    button2.Enabled = true;
+                    button3.Enabled = true;
                 }
                 catch (Exception ex)
                 {

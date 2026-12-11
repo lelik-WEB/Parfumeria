@@ -216,9 +216,9 @@ namespace WindowsFormsApp1
                 Session.RoleId = 1;
                 Session.RoleName = "Администратор";
 
-                this.Hide();
-                new administrator_menu().ShowDialog();
-                this.Show();
+                administrator_menu f2 = new administrator_menu();
+                f2.ShowDialog();
+                this.Close();
                 ResetForm();
                 return;
             }
@@ -333,6 +333,19 @@ namespace WindowsFormsApp1
         private void pictureBox3_Click(object sender, EventArgs e)
         {
             GenerateCaptcha();
+        }
+
+        private void pictureBox4_Click(object sender, EventArgs e)
+        {
+            // Если пароль скрыт точками — показываем его, и наоборот
+            if (textBox1.PasswordChar == '●')
+            {
+                textBox1.PasswordChar = '\0'; // '\0' означает "не скрывать"
+            }
+            else
+            {
+                textBox1.PasswordChar = '●';
+            }
         }
     }
 }

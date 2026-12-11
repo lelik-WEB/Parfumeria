@@ -36,9 +36,6 @@ namespace WindowsFormsApp1
 
                     // 4. Создаем таблицы, если их нет
                     CreateTables(conn);
-
-                    // 5. Проверяем, есть ли пользователи. Если нет — добавляем админа.
-                    EnsureAdminUser(conn);
                 }
                 return true;
             }
@@ -166,26 +163,6 @@ namespace WindowsFormsApp1
                 if (count == 0)
                 {
                     using (var insertCmd = new MySqlCommand(insertQuery, conn))
-                    {
-                        insertCmd.ExecuteNonQuery();
-                    }
-                }
-            }
-        }
-
-        private static void EnsureAdminUser(MySqlConnection conn)
-        {
-            // Проверяем, есть ли хотя бы один пользователь
-            using (var checkCmd = new MySqlCommand("SELECT COUNT(*) FROM Users", conn))
-            {
-                long count = (long)checkCmd.ExecuteScalar();
-                if (count == 0)
-                {
-                    // Добавляем администратора по умолчанию (Логин: admin01, Пароль: 12345)
-                    string insertAdmin = @"
-                        INSERT INTO Users (Login, Password, Full_Name, Role_id) 
-                        VALUES ('admin01', '12345', 'Иванов Иван Иванович', 1);";
-                    using (var insertCmd = new MySqlCommand(insertAdmin, conn))
                     {
                         insertCmd.ExecuteNonQuery();
                     }

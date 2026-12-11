@@ -13,6 +13,13 @@ namespace WindowsFormsApp1
         {
             InitializeComponent();
             InitInactivity();
+
+            // Если база только что создана — блокируем кнопки
+            if (Session.IsNewDatabase)
+            {
+                button1.Enabled = false; // Пользователи
+                button2.Enabled = false; // Категории
+            }
         }
 
         private void InitInactivity()
@@ -108,10 +115,10 @@ namespace WindowsFormsApp1
 
             _inactivityTimer?.Stop();
             ClearSession();
-
+            Session.IsNewDatabase = false; // Сбрасываем флаг
+            Form1 f1 = new Form1();
+            f1.ShowDialog();
             this.Hide();
-            new Form1().ShowDialog();
-            this.Close();
         }
     }
 }

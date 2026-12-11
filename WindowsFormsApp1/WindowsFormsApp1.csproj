@@ -248,7 +248,7 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="App.config" />
+    <None Include="класс\App.config" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="icon.ico" />

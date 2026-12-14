@@ -199,6 +199,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
             this.Name = "special_opportunities";
             this.RightToLeftLayout = true;
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Спец.возможности";
             this.Load += new System.EventHandler(this.special_opportunities_Load);
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox2)).EndInit();

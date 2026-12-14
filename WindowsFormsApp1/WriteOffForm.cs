@@ -22,11 +22,8 @@ namespace WindowsFormsApp1
             InitTable();
         }
 
-        // Вызвать из конструктора после InitializeComponent()
         private void InitContextMenu()
         {
-            // contextMenuStrip1 уже создан дизайнером — НЕ создаём заново.
-            // Просто очищаем на случай, если в дизайнере в него что-то набросали.
             contextMenuStrip1.Items.Clear();
 
             удалитьСтрокуToolStripMenuItem = new ToolStripMenuItem("Удалить строку");
@@ -34,7 +31,6 @@ namespace WindowsFormsApp1
             contextMenuStrip1.Items.Add(удалитьСтрокуToolStripMenuItem);
 
             dataGridViewItems.ContextMenuStrip = contextMenuStrip1;
-
             dataGridViewItems.CellMouseDown += dataGridViewItems_CellMouseDown;
         }
 
@@ -42,7 +38,6 @@ namespace WindowsFormsApp1
         {
             if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
             {
-                // Выделяем строку, на которую кликнули
                 dataGridViewItems.ClearSelection();
                 dataGridViewItems.Rows[e.RowIndex].Selected = true;
             }
@@ -53,17 +48,15 @@ namespace WindowsFormsApp1
             if (dataGridViewItems.SelectedRows.Count == 0)
                 return;
 
-            // Удаляем из DataTable — грид обновится сам (он привязан через DataSource)
             foreach (DataGridViewRow row in dataGridViewItems.SelectedRows)
             {
                 if (row.DataBoundItem is DataRowView drv)
-                {
-                    drv.Row.Delete();          // помечает строку на удаление
-                }
+                    drv.Row.Delete();
             }
-            writeOffTable.AcceptChanges();     // физически удаляет помеченные строки
+            writeOffTable.AcceptChanges();
             UpdateTotal();
         }
+
         private void LoadProducts()
         {
             try
@@ -115,13 +108,10 @@ namespace WindowsFormsApp1
         {
             decimal total = 0;
             foreach (DataRow row in writeOffTable.Rows)
-            {
                 total += Convert.ToDecimal(row["Sum"]);
-            }
             labelTotal.Text = $"Итого: {total:N2} руб.";
         }
 
-        // Добавление товара в список списания
         private void buttonAdd_Click(object sender, EventArgs e)
         {
             if (comboBoxProduct.SelectedValue == null)
@@ -139,8 +129,8 @@ namespace WindowsFormsApp1
                 return;
             }
 
-            // Проверка остатка
-            var dtStock = Db.Query("SELECT count, price FROM Products WHERE article=@a", new MySqlParameter("@a", article));
+            var dtStock = Db.Query("SELECT count, price FROM Products WHERE article=@a",
+                new MySqlParameter("@a", article));
             if (dtStock.Rows.Count == 0) return;
 
             int stock = Convert.ToInt32(dtStock.Rows[0]["count"]);
@@ -155,14 +145,11 @@ namespace WindowsFormsApp1
             string reason = comboBoxReason.Text;
             decimal sum = quantity * price;
 
-            // Добавляем в таблицу
             writeOffTable.Rows.Add(article, name, quantity, reason, price, sum);
             UpdateTotal();
-
             textBoxQuantity.Clear();
         }
 
-        // Оформление списания
         private void buttonWriteOff_Click(object sender, EventArgs e)
         {
             if (writeOffTable.Rows.Count == 0)
@@ -172,13 +159,28 @@ namespace WindowsFormsApp1
             }
 
             if (MessageBox.Show("Вы уверены, что хотите списать товары?", "Подтверждение",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
                 return;
 
+            // 1. Сначала акт — если он упадёт, в БД ничего не уйдёт.
+            string actPath = null;
             try
             {
-                int userId = Session.UserId; // ID текущего пользователя
+                actPath = GenerateAct();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось создать акт: " + ex.Message, "Ошибка",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
 
+            // 2. Запись в БД. Без ручного MySqlConnection — только Db.Execute.
+            //    Каждый вызов — отдельная транзакция, поэтому порядок:
+            //    сначала UPDATE (остаток), потом INSERT (история).
+            //    Если UPDATE упадёт — INSERT не выполнится, остаток не тронут.
+            try
+            {
                 foreach (DataRow row in writeOffTable.Rows)
                 {
                     int article = Convert.ToInt32(row["Article"]);
@@ -186,38 +188,52 @@ namespace WindowsFormsApp1
                     string reason = row["Reason"].ToString();
                     decimal sum = Convert.ToDecimal(row["Sum"]);
 
-                    //  Записываем в историю списаний
-                    Db.Execute(@"
-                        INSERT INTO WriteOffs (id_Product, Quantity, Reason, TotalSum, Date_WriteOff, User_id)
-                        VALUES (@prod, @qty, @reason, @sum, NOW(), @user)",
-                        new MySqlParameter("@prod", article),
-                        new MySqlParameter("@qty", quantity),
-                        new MySqlParameter("@reason", reason),
-                        new MySqlParameter("@sum", sum),
-                        new MySqlParameter("@user", userId));
-
-                    //  Обновляем остаток на складе
-                    Db.Execute("UPDATE Products SET count = count - @qty WHERE article = @prod",
+                    // Атомарный UPDATE: не даёт уйти в минус (CHECK (count >= 0) — страховка)
+                    int updated = Db.Execute(
+                        "UPDATE Products SET count = count - @qty WHERE article = @prod AND count >= @qty",
                         new MySqlParameter("@qty", quantity),
                         new MySqlParameter("@prod", article));
+
+                    if (updated == 0)
+                        throw new Exception(
+                            $"Товар с артикулом {article}: на складе не хватает (уже списано другим пользователем).");
+
+                    // INSERT по реальной схеме WriteOffs (без TotalSum и User_id)
+                    Db.Execute(
+                        @"INSERT INTO WriteOffs (product_article, quantity, reason, writeoff_date)
+                          VALUES (@prod, @qty, @reason, CURDATE())",
+                        new MySqlParameter("@prod", article),
+                        new MySqlParameter("@qty", quantity),
+                        new MySqlParameter("@reason", reason));
                 }
-
-                // Генерируем документ
-                GenerateAct();
-
-                MessageBox.Show("Списание успешно оформлено!", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                writeOffTable.Rows.Clear();
-                UpdateTotal();
-                LoadProducts();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Ошибка оформления: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Ошибка оформления: " + ex.Message, "Ошибка",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return; // не чистим таблицу — можно исправить и повторить
+            }
+
+            // 3. Только после всех Db.Execute — «Успех» и очистка.
+            MessageBox.Show("Списание успешно оформлено!", "Успех",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            writeOffTable.Rows.Clear();
+            UpdateTotal();
+            LoadProducts();
+
+            // 4. Акт уже создан (п.1) — открываем только на машине с оболочкой.
+            if (actPath != null && Environment.UserInteractive)
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(actPath)
+                    { UseShellExecute = true });
+                }
+                catch { /* файл сохранён — открыть можно вручную */ }
             }
         }
 
-        // Генерация документа «Акт о списании»
-        private void GenerateAct()
+        private string GenerateAct()
         {
             string fileName = $"Акт_списания_{DateTime.Now:dd_MM_yyyy_HH_mm}.doc";
             string folderPath = Path.Combine(Application.StartupPath, "Списания");
@@ -265,15 +281,8 @@ namespace WindowsFormsApp1
             sb.Append("<br><br><p>Подпись сотрудника: _________________</p>");
             sb.Append("</body></html>");
 
-            try
-            {
-                File.WriteAllText(fullPath, sb.ToString(), Encoding.UTF8);
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(fullPath) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Ошибка сохранения акта: " + ex.Message);
-            }
+            File.WriteAllText(fullPath, sb.ToString(), Encoding.UTF8);
+            return fullPath;
         }
 
         private void buttonClose_Click(object sender, EventArgs e)

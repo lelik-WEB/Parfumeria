@@ -246,9 +246,8 @@ UNION ALL SELECT 'Order_Contents',   COUNT(*) FROM Order_Contents;
 -- БЛОК ИЗМЕНЕНИЯ РАСШИРЕНИЙ И ПРОВЕРКА
 -- ============================================================
 USE db23;
+UPDATE Users SET Password = SHA2('12345', 256) WHERE id_User > 0;   
 
--- Обновление паролей на хеши (WHERE id_User > 0 для обхода Safe Mode)
-UPDATE Users SET Password = SHA2(Password, 256) WHERE id_User > 0;
 
 UPDATE Products SET photo = 'p1001.png' WHERE article = 1001;
 UPDATE Products SET photo = 'p1002.png' WHERE article = 1002;

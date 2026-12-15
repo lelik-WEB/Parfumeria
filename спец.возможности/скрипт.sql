@@ -39,57 +39,59 @@ CREATE TABLE Users (
     FOREIGN KEY (Role_id) REFERENCES Roles(id_Role)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+SET @pwd_hash = SHA2('12345', 256);
+
 INSERT INTO Users (Login, Password, Full_Name, Role_id) VALUES
-('admin01',  '12345', 'Иванов Иван Иванович',        1),
-('admin02',  'pass0002', 'Петров Петр Петрович',        1),
-('tovar01',  '12345', 'Сидорова Анна Сергеевна',     2),
-('tovar02',  'pass0004', 'Кузнецова Мария Ивановна',    2),
-('tovar03',  'pass0005', 'Смирнов Алексей Викторович',  2),
-('tovar04',  'pass0006', 'Волкова Ольга Дмитриевна',    2),
-('tovar05',  'pass0007', 'Морозов Денис Андреевич',     2),
-('tovar06',  'pass0008', 'Павлова Екатерина Игоревна',  2),
-('tovar07',  'pass0009', 'Соколов Артем Олегович',      2),
-('tovar08',  'pass0010', 'Николаева Дарья Павловна',    2),
-('kassir01', '12345', 'Федорова Наталья Сергеевна',  3),
-('kassir02', 'pass0012', 'Егоров Михаил Александрович', 3),
-('kassir03', 'pass0013', 'Андреева Ирина Викторовна',   3),
-('kassir04', 'pass0014', 'Алексеев Сергей Петрович',    3),
-('kassir05', 'pass0015', 'Лебедева Татьяна Юрьевна',    3),
-('kassir06', 'pass0016', 'Семенов Илья Дмитриевич',     3),
-('kassir07', 'pass0017', 'Козлова Светлана Игоревна',   3),
-('kassir08', 'pass0018', 'Виноградов Павел Андреевич',  3),
-('kassir09', 'pass0019', 'Белова Юлия Александровна',   3),
-('kassir10', 'pass0020', 'Орлов Никита Сергеевич',      3),
-('user021',  'pass0021', 'Григорьева Алина Олеговна',   3),
-('user022',  'pass0022', 'Тимофеев Роман Викторович',   3),
-('user023',  'pass0023', 'Ковалева Полина Дмитриевна',  3),
-('user024',  'pass0024', 'Максимов Егор Павлович',      3),
-('user025',  'pass0025', 'Фролова Вероника Игоревна',   3),
-('user026',  'pass0026', 'Гусев Кирилл Андреевич',      3),
-('user027',  'pass0027', 'Романова Елизавета Сергеевна',3),
-('user028',  'pass0028', 'Зайцев Владислав Олегович',   3),
-('user029',  'pass0029', 'Крылова Арина Павловна',      3),
-('user030',  'pass0030', 'Медведев Матвей Дмитриевич',  3),
-('user031',  'pass0031', 'Ершова Ксения Викторовна',    3),
-('user032',  'pass0032', 'Филиппов Даниил Сергеевич',   3),
-('user033',  'pass0033', 'Лазарева Милана Игоревна',    3),
-('user034',  'pass0034', 'Тарасов Лев Андреевич',       3),
-('user035',  'pass0035', 'Пономарева Ева Олеговна',     3),
-('user036',  'pass0036', 'Данилов Марк Павлович',       3),
-('user037',  'pass0037', 'Сергеева София Дмитриевна',   3),
-('user038',  'pass0038', 'Кузьмин Арсений Викторович',  3),
-('user039',  'pass0039', 'Потапова Варвара Сергеевна',  3),
-('user040',  'pass0040', 'Богданов Тимофей Игоревич',   3),
-('user041',  'pass0041', 'Кириллова Алиса Андреевна',   3),
-('user042',  'pass0042', 'Матвеев Гордей Олегович',     3),
-('user043',  'pass0043', 'Никитина Кира Павловна',      3),
-('user044',  'pass0044', 'Дмитриев Савелий Дмитриевич', 3),
-('user045',  'pass0045', 'Осипова Таисия Викторовна',   3),
-('user046',  'pass0046', 'Новиков Ярослав Сергеевич',   3),
-('user047',  'pass0047', 'Лапина Валерия Игоревна',     3),
-('user048',  'pass0048', 'Поляков Мирон Андреевич',     3),
-('user049',  'pass0049', 'Чернова Амелия Олеговна',     3),
-('user050',  'pass0050', 'Щербаков Тихон Павлович',     3);
+('admin01',  @pwd_hash, 'Иванов Иван Иванович',         1),
+('admin02',  @pwd_hash, 'Петров Петр Петрович',         1),
+('tovar01',  @pwd_hash, 'Сидорова Анна Сергеевна',      2),
+('tovar02',  @pwd_hash, 'Кузнецова Мария Ивановна',     2),
+('tovar03',  @pwd_hash, 'Смирнов Алексей Викторович',   2),
+('tovar04',  @pwd_hash, 'Волкова Ольга Дмитриевна',     2),
+('tovar05',  @pwd_hash, 'Морозов Денис Андреевич',      2),
+('tovar06',  @pwd_hash, 'Павлова Екатерина Игоревна',   2),
+('tovar07',  @pwd_hash, 'Соколов Артем Олегович',       2),
+('tovar08',  @pwd_hash, 'Николаева Дарья Павловна',     2),
+('kassir01', @pwd_hash, 'Федорова Наталья Сергеевна',   3),
+('kassir02', @pwd_hash, 'Егоров Михаил Александрович',  3),
+('kassir03', @pwd_hash, 'Андреева Ирина Викторовна',    3),
+('kassir04', @pwd_hash, 'Алексеев Сергей Петрович',     3),
+('kassir05', @pwd_hash, 'Лебедева Татьяна Юрьевна',     3),
+('kassir06', @pwd_hash, 'Семенов Илья Дмитриевич',      3),
+('kassir07', @pwd_hash, 'Козлова Светлана Игоревна',    3),
+('kassir08', @pwd_hash, 'Виноградов Павел Андреевич',   3),
+('kassir09', @pwd_hash, 'Белова Юлия Александровна',    3),
+('kassir10', @pwd_hash, 'Орлов Никита Сергеевич',       3),
+('user021',  @pwd_hash, 'Григорьева Алина Олеговна',    3),
+('user022',  @pwd_hash, 'Тимофеев Роман Викторович',    3),
+('user023',  @pwd_hash, 'Ковалева Полина Дмитриевна',   3),
+('user024',  @pwd_hash, 'Максимов Егор Павлович',       3),
+('user025',  @pwd_hash, 'Фролова Вероника Игоревна',    3),
+('user026',  @pwd_hash, 'Гусев Кирилл Андреевич',       3),
+('user027',  @pwd_hash, 'Романова Елизавета Сергеевна', 3),
+('user028',  @pwd_hash, 'Зайцев Владислав Олегович',    3),
+('user029',  @pwd_hash, 'Крылова Арина Павловна',       3),
+('user030',  @pwd_hash, 'Медведев Матвей Дмитриевич',   3),
+('user031',  @pwd_hash, 'Ершова Ксения Викторовна',     3),
+('user032',  @pwd_hash, 'Филиппов Даниил Сергеевич',    3),
+('user033',  @pwd_hash, 'Лазарева Милана Игоревна',     3),
+('user034',  @pwd_hash, 'Тарасов Лев Андреевич',        3),
+('user035',  @pwd_hash, 'Пономарева Ева Олеговна',      3),
+('user036',  @pwd_hash, 'Данилов Марк Павлович',        3),
+('user037',  @pwd_hash, 'Сергеева София Дмитриевна',    3),
+('user038',  @pwd_hash, 'Кузьмин Арсений Викторович',   3),
+('user039',  @pwd_hash, 'Потапова Варвара Сергеевна',   3),
+('user040',  @pwd_hash, 'Богданов Тимофей Игоревич',    3),
+('user041',  @pwd_hash, 'Кириллова Алиса Андреевна',    3),
+('user042',  @pwd_hash, 'Матвеев Гордей Олегович',      3),
+('user043',  @pwd_hash, 'Никитина Кира Павловна',       3),
+('user044',  @pwd_hash, 'Дмитриев Савелий Дмитриевич',  3),
+('user045',  @pwd_hash, 'Осипова Таисия Викторовна',    3),
+('user046',  @pwd_hash, 'Новиков Ярослав Сергеевич',    3),
+('user047',  @pwd_hash, 'Лапина Валерия Игоревна',      3),
+('user048',  @pwd_hash, 'Поляков Мирон Андреевич',      3),
+('user049',  @pwd_hash, 'Чернова Амелия Олеговна',      3),
+('user050',  @pwd_hash, 'Щербаков Тихон Павлович',      3);
 
 CREATE TABLE Products (
     article      INT PRIMARY KEY,
@@ -212,6 +214,20 @@ CREATE TABLE Order_Contents (
     CHECK (price_per_unit > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE WriteOffs (
+    id_WriteOff   INT PRIMARY KEY AUTO_INCREMENT,
+    id_Product    INT NOT NULL,
+    Quantity      INT NOT NULL,
+    Reason        VARCHAR(100) NOT NULL,
+    TotalSum      DECIMAL(10,2) NOT NULL,
+    Date_WriteOff DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    User_id       INT NOT NULL,
+    FOREIGN KEY (id_Product) REFERENCES Products(article)  ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (User_id)    REFERENCES Users(id_User)     ON DELETE RESTRICT ON UPDATE CASCADE,
+    CHECK (Quantity > 0),
+    CHECK (TotalSum >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 INSERT INTO Order_Contents (Order_id, Product_article, count, price_per_unit) VALUES
 (1, 1001, 1, 12500.00),
 (1, 1005, 2,  8900.00),
@@ -238,8 +254,6 @@ UNION ALL SELECT 'Order_Contents',   COUNT(*) FROM Order_Contents;
 -- ============================================================
 USE db23;
 
--- Обновление паролей на хеши (WHERE id_User > 0 для обхода Safe Mode)
-UPDATE Users SET Password = SHA2(Password, 256) WHERE id_User > 0;
 
 UPDATE Products SET photo = 'p1001.png' WHERE article = 1001;
 UPDATE Products SET photo = 'p1002.png' WHERE article = 1002;
